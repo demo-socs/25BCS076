@@ -384,6 +384,17 @@ export default function DashboardScreen({ navigation }) {
           subtitle="Add helpers, assign tasks & track shared responsibilities"
           headerRight={<Text style={styles.bannerArrow}>→</Text>}
           onPress={() => navigation?.navigate('Household')}
+          style={styles.moduleBanner}
+        />
+
+        {/* Reminders & Notifications Banner */}
+        <DashboardCard
+          variant="base"
+          badgeText="Alerts"
+          title="Reminders & Notifications"
+          subtitle="Manage local alerts for deadlines, address, utilities & move day"
+          headerRight={<Text style={styles.bannerArrow}>→</Text>}
+          onPress={() => navigation?.navigate('Reminders')}
           style={styles.addressBanner}
         />
 
