@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import WelcomeScreen from './src/screens/WelcomeScreen';
+import LoginScreen from './src/screens/LoginScreen';
 import theme from './src/theme/theme';
 
 const { colors, spacing, borderRadius, typography, buttonStyles, cardStyles } = theme;
@@ -24,17 +25,24 @@ export default function App() {
     );
   }
 
-  // Temporary destination view until Login / Register screens are added
+  if (currentScreen === 'Login') {
+    return (
+      <LoginScreen
+        onBackPress={() => setCurrentScreen('Welcome')}
+        onRegisterPress={() => setCurrentScreen('Register')}
+      />
+    );
+  }
+
+  // Temporary destination view until Register screen is added
   return (
     <SafeAreaView style={styles.placeholderScreen}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
       <View style={styles.placeholderCard}>
         <Text style={styles.placeholderOverline}>MOVINGMATE</Text>
-        <Text style={styles.placeholderTitle}>
-          {currentScreen === 'Login' ? 'Login Screen' : 'Register Screen'}
-        </Text>
+        <Text style={styles.placeholderTitle}>Register Screen</Text>
         <Text style={styles.placeholderText}>
-          Ready to connect your {currentScreen.toLowerCase()} form here.
+          Ready to connect your register form here.
         </Text>
         <TouchableOpacity
           style={styles.backButton}
