@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -13,6 +13,10 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppButton from '../components/AppButton';
+import AppDatePicker, {
+  isValidDate,
+  normalizeStartOfDay,
+} from '../components/AppDatePicker';
 import AppInput from '../components/AppInput';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -38,43 +42,11 @@ const {
   opacity,
 } = theme;
 
-const DATE_INPUT_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
-function formatDateKey(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+function addDays(baseDate, days) {
+  const date = normalizeStartOfDay(baseDate);
+  date.setDate(date.getDate() + days);
+  return date;
 }
-
-function getPresetDate(offsetDays) {
-  const date = new Date();
-  date.setHours(9, 0, 0, 0);
-  date.setDate(date.getDate() + offsetDays);
-  return formatDateKey(date);
-}
-
-function parseDueDate(dateString) {
-  const trimmed = String(dateString || '').trim();
-  if (!DATE_INPUT_REGEX.test(trimmed)) return null;
-  const [year, month, day] = trimmed.split('-').map(Number);
-  const parsed = new Date(year, month - 1, day, 9, 0, 0, 0);
-  if (
-    parsed.getFullYear() !== year ||
-    parsed.getMonth() !== month - 1 ||
-    parsed.getDate() !== day
-  ) {
-    return null;
-  }
-  return parsed;
-}
-
-const DATE_PRESETS = [
-  { label: 'Today', offset: 0 },
-  { label: '+3 days', offset: 3 },
-  { label: '+1 week', offset: 7 },
-  { label: '+2 weeks', offset: 14 },
-];
 
 export default function AddTaskScreen({ navigation, route }) {
   const { user } = useAuth();
@@ -82,7 +54,19 @@ export default function AddTaskScreen({ navigation, route }) {
   const tasksStorageKey = `@movingmate/tasks/${userKey}`;
 
   const descriptionRef = useRef(null);
-  const dueDateRef = useRef(null);
+
+  const today = useMemo(() => normalizeStartOfDay(new Date()), []);
+  const maxDeadline = useMemo(() => addDays(today, 365 * 2), [today]);
+
+  const datePresets = useMemo(
+    () => [
+      { label: 'Today', date: today },
+      { label: '+3 days', date: addDays(today, 3) },
+      { label: '+1 week', date: addDays(today, 7) },
+      { label: '+2 weeks', date: addDays(today, 14) },
+    ],
+    [today]
+  );
 
   const initialCategory =
     route?.params?.defaultCategory &&
@@ -93,7 +77,7 @@ export default function AddTaskScreen({ navigation, route }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState(initialCategory);
-  const [dueDate, setDueDate] = useState(() => getPresetDate(7));
+  const [dueDate, setDueDate] = useState(() => addDays(today, 7));
   const [priority, setPriority] = useState(TASK_PRIORITIES.MEDIUM);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState(null);
@@ -115,11 +99,10 @@ export default function AddTaskScreen({ navigation, route }) {
     const categoryError = validateRequired(category, 'Category');
     if (categoryError) nextErrors.category = categoryError;
 
-    const dueDateRequired = validateRequired(dueDate, 'Due date');
-    if (dueDateRequired) {
-      nextErrors.dueDate = dueDateRequired;
-    } else if (!parseDueDate(dueDate)) {
-      nextErrors.dueDate = 'Use a valid date in YYYY-MM-DD format.';
+    if (!dueDate || !isValidDate(dueDate)) {
+      nextErrors.dueDate = 'Please choose a valid due date.';
+    } else if (normalizeStartOfDay(dueDate).getTime() < today.getTime()) {
+      nextErrors.dueDate = 'Due date cannot be in the past.';
     }
 
     const priorityError = validateRequired(priority, 'Priority');
@@ -140,13 +123,12 @@ export default function AddTaskScreen({ navigation, route }) {
 
     setIsSaving(true);
     try {
-      const parsedDue = parseDueDate(dueDate);
       const newTask = createMovingTask({
         title,
         description,
         category,
         priority,
-        dueDate: parsedDue,
+        dueDate: normalizeStartOfDay(dueDate),
         completed: false,
       });
 
@@ -293,55 +275,20 @@ export default function AddTaskScreen({ navigation, route }) {
               ) : null}
             </View>
 
-            {/* Due Date */}
-            <View style={styles.fieldGroup}>
-              <AppInput
-                ref={dueDateRef}
-                label="Due date (YYYY-MM-DD) *"
-                value={dueDate}
-                onChangeText={(text) => {
-                  setDueDate(text);
-                  clearError('dueDate');
-                }}
-                placeholder="YYYY-MM-DD"
-                keyboardType="numbers-and-punctuation"
-                autoCorrect={false}
-                maxLength={10}
-                returnKeyType="done"
-                containerStyle={styles.dueInputContainer}
-                error={errors.dueDate}
-              />
-              <View style={styles.presetRow}>
-                {DATE_PRESETS.map((preset) => {
-                  const presetValue = getPresetDate(preset.offset);
-                  const isSelected = dueDate === presetValue;
-                  return (
-                    <TouchableOpacity
-                      key={preset.label}
-                      style={[
-                        styles.presetPill,
-                        isSelected && styles.presetPillActive,
-                      ]}
-                      onPress={() => {
-                        setDueDate(presetValue);
-                        clearError('dueDate');
-                      }}
-                      activeOpacity={opacity.pressed}
-                      accessibilityRole="button"
-                    >
-                      <Text
-                        style={[
-                          styles.presetText,
-                          isSelected && styles.presetTextActive,
-                        ]}
-                      >
-                        {preset.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
+            {/* Cross-Platform Date Picker */}
+            <AppDatePicker
+              label="Due date *"
+              value={dueDate}
+              onChange={(selected) => {
+                setDueDate(selected);
+                clearError('dueDate');
+              }}
+              minimumDate={today}
+              maximumDate={maxDeadline}
+              quickPresets={datePresets}
+              error={errors.dueDate}
+              accessibilityLabel="Select task due date"
+            />
 
             {/* Priority Selector */}
             <View style={styles.fieldGroup}>
@@ -502,35 +449,6 @@ const styles = StyleSheet.create({
   chipText: {
     ...typography.caption,
     color: colors.textSecondary,
-    fontWeight: typography.fontWeight.semibold,
-  },
-  dueInputContainer: {
-    marginBottom: spacing.sm,
-  },
-  presetRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  presetPill: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: borderRadius.pill,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.divider,
-  },
-  presetPillActive: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
-  },
-  presetText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    fontWeight: typography.fontWeight.medium,
-  },
-  presetTextActive: {
-    color: colors.primaryDark,
     fontWeight: typography.fontWeight.semibold,
   },
   priorityRow: {

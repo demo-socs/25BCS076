@@ -11,6 +11,12 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppButton from '../components/AppButton';
+import AppDatePicker, {
+  clampDate,
+  formatDisplayDate,
+  isValidDate,
+  normalizeStartOfDay,
+} from '../components/AppDatePicker';
 import DashboardCard from '../components/DashboardCard';
 import ProgressBar from '../components/ProgressBar';
 import { useAuth } from '../context/AuthContext';
@@ -102,15 +108,6 @@ function getDaysUntil(targetDate) {
   return Math.round((target.getTime() - today.getTime()) / msPerDay);
 }
 
-function formatMoveDate(date) {
-  return date.toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
-
 function getMoveStage(daysLeft) {
   if (daysLeft < 0) return 'Settling In';
   if (daysLeft === 0) return 'Moving Day!';
@@ -125,9 +122,15 @@ export default function DashboardScreen({ navigation }) {
   const moveDateStorageKey = `@movingmate/moveDate/${userKey}`;
   const milestonesStorageKey = `@movingmate/milestones/${userKey}`;
 
+  const today = useMemo(() => normalizeStartOfDay(new Date()), []);
+  const maxMoveDate = useMemo(() => {
+    const d = new Date(today);
+    d.setFullYear(d.getFullYear() + 3);
+    return d;
+  }, [today]);
+
   const [moveDate, setMoveDate] = useState(createDefaultMoveDate);
   const [milestones, setMilestones] = useState(DEFAULT_MILESTONES);
-  const [showDateAdjuster, setShowDateAdjuster] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -175,12 +178,12 @@ export default function DashboardScreen({ navigation }) {
     milestones.length > 0 ? completedCount / milestones.length : 0;
   const progressPercent = Math.round(progressRatio * 100);
 
-  const adjustMoveDate = async (deltaDays) => {
-    const nextDate = new Date(moveDate);
-    nextDate.setDate(nextDate.getDate() + deltaDays);
-    setMoveDate(nextDate);
+  const handleMoveDateChange = async (selectedDate) => {
+    if (!isValidDate(selectedDate)) return;
+    const safeDate = clampDate(selectedDate, today, maxMoveDate);
+    setMoveDate(safeDate);
     try {
-      await AsyncStorage.setItem(moveDateStorageKey, nextDate.toISOString());
+      await AsyncStorage.setItem(moveDateStorageKey, safeDate.toISOString());
     } catch {
       // Ignore write failure for non-critical preference
     }
@@ -269,17 +272,25 @@ export default function DashboardScreen({ navigation }) {
           variant="hero"
           badgeText={moveStage}
           headerRight={
-            <TouchableOpacity
-              style={styles.adjustToggle}
-              onPress={() => setShowDateAdjuster((prev) => !prev)}
-              hitSlop={layout.hitSlop}
-              accessibilityRole="button"
-              accessibilityLabel="Adjust moving date"
-            >
-              <Text style={styles.adjustToggleText}>
-                {showDateAdjuster ? 'Done' : 'Adjust date'}
-              </Text>
-            </TouchableOpacity>
+            <AppDatePicker
+              label="Moving Date"
+              value={moveDate}
+              onChange={handleMoveDateChange}
+              minimumDate={today}
+              maximumDate={maxMoveDate}
+              containerStyle={styles.heroDatePicker}
+              renderTrigger={({ onPress }) => (
+                <TouchableOpacity
+                  style={styles.adjustToggle}
+                  onPress={onPress}
+                  hitSlop={layout.hitSlop}
+                  accessibilityRole="button"
+                  accessibilityLabel="Change moving date"
+                >
+                  <Text style={styles.adjustToggleText}>Change date</Text>
+                </TouchableOpacity>
+              )}
+            />
           }
           style={styles.heroCard}
         >
@@ -302,32 +313,10 @@ export default function DashboardScreen({ navigation }) {
                       : 'days since your move'}
               </Text>
               <Text style={styles.moveDateText}>
-                Target: {formatMoveDate(moveDate)}
+                Target: {formatDisplayDate(moveDate)}
               </Text>
             </View>
           </View>
-
-          {showDateAdjuster && (
-            <View style={styles.dateAdjustRow}>
-              {[
-                { label: '-7d', delta: -7 },
-                { label: '-1d', delta: -1 },
-                { label: '+1d', delta: 1 },
-                { label: '+7d', delta: 7 },
-              ].map((step) => (
-                <TouchableOpacity
-                  key={step.label}
-                  style={styles.dateStepButton}
-                  onPress={() => adjustMoveDate(step.delta)}
-                  activeOpacity={opacity.pressed}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Shift move date by ${step.label}`}
-                >
-                  <Text style={styles.dateStepText}>{step.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
         </DashboardCard>
 
         {/* Relocation Progress Card */}
@@ -479,6 +468,9 @@ const styles = StyleSheet.create({
   heroCard: {
     marginBottom: spacing.lg,
   },
+  heroDatePicker: {
+    marginBottom: 0,
+  },
   adjustToggle: {
     backgroundColor: 'rgba(255, 255, 255, 0.16)',
     paddingHorizontal: spacing.md,
@@ -514,24 +506,6 @@ const styles = StyleSheet.create({
   moveDateText: {
     ...typography.bodySmall,
     color: 'rgba(255, 255, 255, 0.85)',
-  },
-  dateAdjustRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: spacing.base,
-    gap: spacing.sm,
-  },
-  dateStepButton: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-  },
-  dateStepText: {
-    ...typography.caption,
-    color: colors.textInverse,
-    fontWeight: typography.fontWeight.bold,
   },
 
   // Progress Card
