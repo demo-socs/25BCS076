@@ -4,6 +4,7 @@ import DashboardScreen from '../screens/DashboardScreen';
 import TimelineScreen from '../screens/TimelineScreen';
 import AddTaskScreen from '../screens/AddTaskScreen';
 import PackingScreen from '../screens/PackingScreen';
+import BoxLabelsScreen from '../screens/BoxLabelsScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import theme from '../theme/theme';
 
@@ -45,6 +46,11 @@ export default function AppStack() {
         name="Packing"
         component={PackingScreen}
         options={{ title: 'Packing Inventory' }}
+      />
+      <Stack.Screen
+        name="BoxLabels"
+        component={BoxLabelsScreen}
+        options={{ title: 'Box Labels' }}
       />
       <Stack.Screen
         name="Profile"

@@ -55,7 +55,7 @@ const FILTER_OPTIONS = [
   { key: 'fragile', label: 'Fragile' },
 ];
 
-export default function PackingScreen() {
+export default function PackingScreen({ navigation }) {
   const { user } = useAuth();
   const storageKey = getPackingStorageKey(user);
   const hydratedKeyRef = useRef(null);
@@ -206,11 +206,17 @@ export default function PackingScreen() {
         title={`${stats.percent}% Packed`}
         subtitle={`${stats.packedItems} of ${stats.totalItems} items packed · ${stats.totalQuantity} total units`}
         headerRight={
-          <View style={styles.summaryBadge}>
+          <TouchableOpacity
+            style={styles.summaryBadge}
+            onPress={() => navigation?.navigate('BoxLabels')}
+            activeOpacity={opacity.pressed}
+            accessibilityRole="button"
+            accessibilityLabel="Open printable box labels"
+          >
             <Text style={styles.summaryBadgeText}>
-              {stats.boxesCount} {stats.boxesCount === 1 ? 'Box' : 'Boxes'}
+              {stats.boxesCount} {stats.boxesCount === 1 ? 'Box' : 'Boxes'} →
             </Text>
-          </View>
+          </TouchableOpacity>
         }
         style={styles.summaryCard}
       >
