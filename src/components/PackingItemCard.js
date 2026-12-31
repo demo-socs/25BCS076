@@ -17,6 +17,7 @@ export default function PackingItemCard({
   item,
   onTogglePacked,
   onToggleFragile,
+  onEdit,
   onDelete,
 }) {
   const roomMeta = getRoomMeta(item.room);
@@ -110,15 +111,31 @@ export default function PackingItemCard({
             </Text>
           </View>
 
-          {onDelete ? (
-            <TouchableOpacity
-              onPress={() => onDelete(item)}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              accessibilityRole="button"
-              accessibilityLabel={`Delete ${item.name}`}
-            >
-              <Text style={styles.deleteText}>Remove</Text>
-            </TouchableOpacity>
+          {(onEdit || onDelete) ? (
+            <View style={styles.actionsRow}>
+              {onEdit ? (
+                <TouchableOpacity
+                  style={styles.editPill}
+                  onPress={() => onEdit(item)}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit ${item.name}`}
+                >
+                  <Text style={styles.editText}>Edit</Text>
+                </TouchableOpacity>
+              ) : null}
+              {onDelete ? (
+                <TouchableOpacity
+                  style={styles.deletePill}
+                  onPress={() => onDelete(item)}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${item.name}`}
+                >
+                  <Text style={styles.deleteText}>Delete</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
           ) : null}
         </View>
       </View>
@@ -261,6 +278,28 @@ const styles = StyleSheet.create({
   statusTextPacked: {
     color: colors.success,
     fontWeight: typography.fontWeight.semibold,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  editPill: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
+    borderRadius: borderRadius.pill,
+    backgroundColor: colors.primarySoft,
+  },
+  editText: {
+    ...typography.caption,
+    color: colors.primaryDark,
+    fontWeight: typography.fontWeight.semibold,
+  },
+  deletePill: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
+    borderRadius: borderRadius.pill,
+    backgroundColor: colors.errorSoft,
   },
   deleteText: {
     ...typography.caption,

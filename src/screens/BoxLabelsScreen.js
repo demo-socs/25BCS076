@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -19,20 +19,14 @@ import {
 import AppButton from '../components/AppButton';
 import AppInput from '../components/AppInput';
 import DashboardCard from '../components/DashboardCard';
-import { useAuth } from '../context/AuthContext';
+import ProgressBar from '../components/ProgressBar';
+import { usePacking } from '../context/PackingContext';
 import {
   BOX_ROOMS,
   buildPrintableLabelText,
-  createBox,
   generateBoxId,
   searchBoxes,
-  updateBox,
 } from '../models/boxLabel';
-import {
-  getBoxesStorageKey,
-  loadUserBoxes,
-  saveUserBoxes,
-} from '../services/boxStorage';
 import { validateRequired } from '../utils/validation';
 import theme from '../theme/theme';
 
@@ -45,7 +39,6 @@ const {
   cardStyles,
   badgeStyles,
   layout,
-  opacity,
 } = theme;
 
 const BARCODE_WIDTHS = [3, 1, 2, 4, 1, 2, 1, 3, 2, 1, 4, 1, 2, 3, 1, 2, 1, 3];
@@ -70,15 +63,21 @@ function FakeBarcode() {
 }
 
 export default function BoxLabelsScreen() {
-  const { user } = useAuth();
-  const storageKey = getBoxesStorageKey(user);
-  const hydratedKeyRef = useRef(null);
+  const {
+    boxes,
+    boxStats,
+    isLoading,
+    storageError,
+    clearStorageError,
+    reloadPacking,
+    addBox,
+    updateBox,
+    deleteBox,
+    toggleBoxPacked,
+  } = usePacking();
 
-  const [boxes, setBoxes] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [storageError, setStorageError] = useState(null);
 
   // Add / Edit Modal State
   const [formVisible, setFormVisible] = useState(false);
@@ -87,49 +86,25 @@ export default function BoxLabelsScreen() {
   const [destinationRoom, setDestinationRoom] = useState('Kitchen');
   const [contents, setContents] = useState('');
   const [fragile, setFragile] = useState(false);
+  const [packed, setPacked] = useState(false);
   const [formErrors, setFormErrors] = useState({});
 
   // Printable Label Preview State
   const [previewBox, setPreviewBox] = useState(null);
   const [isPrinting, setIsPrinting] = useState(false);
 
-  const loadBoxes = useCallback(
-    async (mode = 'initial') => {
-      if (mode === 'refresh') {
-        setIsRefreshing(true);
-      } else {
-        setIsLoading(true);
-      }
-
-      const result = await loadUserBoxes(user);
-      hydratedKeyRef.current = storageKey;
-      setBoxes(result.boxes);
-      setStorageError(result.ok ? null : result.error);
-      setIsLoading(false);
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await reloadPacking();
+    } finally {
       setIsRefreshing(false);
-    },
-    [user, storageKey]
-  );
-
-  useEffect(() => {
-    loadBoxes('initial');
-  }, [loadBoxes]);
-
-  useEffect(() => {
-    if (hydratedKeyRef.current !== storageKey) return;
-    saveUserBoxes(user, boxes).then((res) => {
-      if (!res.ok) setStorageError(res.error);
-    });
-  }, [boxes, user, storageKey]);
+    }
+  };
 
   const filteredBoxes = useMemo(
     () => searchBoxes(boxes, searchQuery),
     [boxes, searchQuery]
-  );
-
-  const fragileCount = useMemo(
-    () => boxes.filter((b) => b.fragile).length,
-    [boxes]
   );
 
   const destinationCount = useMemo(
@@ -143,6 +118,7 @@ export default function BoxLabelsScreen() {
     setDestinationRoom('Kitchen');
     setContents('');
     setFragile(false);
+    setPacked(false);
     setFormErrors({});
     setFormVisible(true);
   };
@@ -153,6 +129,7 @@ export default function BoxLabelsScreen() {
     setDestinationRoom(box.destinationRoom);
     setContents(box.contents);
     setFragile(box.fragile);
+    setPacked(Boolean(box.packed));
     setFormErrors({});
     setFormVisible(true);
   };
@@ -167,30 +144,18 @@ export default function BoxLabelsScreen() {
     setFormErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    const payload = {
+      room: originRoom,
+      destinationRoom,
+      contents,
+      fragile,
+      packed,
+    };
+
     if (editingBox) {
-      setBoxes((prev) =>
-        prev.map((item) =>
-          item.id === editingBox.id
-            ? updateBox(item, {
-                room: originRoom,
-                destinationRoom,
-                contents,
-                fragile,
-              })
-            : item
-        )
-      );
+      updateBox(editingBox.id, payload);
     } else {
-      const newBox = createBox(
-        {
-          room: originRoom,
-          destinationRoom,
-          contents,
-          fragile,
-        },
-        boxes
-      );
-      setBoxes((prev) => [newBox, ...prev]);
+      addBox(payload);
     }
 
     setFormVisible(false);
@@ -206,8 +171,7 @@ export default function BoxLabelsScreen() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () =>
-            setBoxes((prev) => prev.filter((item) => item.id !== targetBox.id)),
+          onPress: () => deleteBox(targetBox.id),
         },
       ]
     );
@@ -216,9 +180,6 @@ export default function BoxLabelsScreen() {
   const handlePrintOrShare = async (box) => {
     setIsPrinting(true);
     try {
-      // Built-in Share works out of the box across Expo & bare React Native.
-      // For direct PDF/AirPrint output, install `expo-print` and call:
-      // await Print.printAsync({ html: buildPrintableLabelHtml(box) });
       await Share.share({
         title: `MovingMate Label ${box.id}`,
         message: buildPrintableLabelText(box),
@@ -240,20 +201,23 @@ export default function BoxLabelsScreen() {
       {storageError ? (
         <View style={styles.warningBanner}>
           <Text style={styles.warningText}>{storageError}</Text>
-          <TouchableOpacity onPress={() => setStorageError(null)}>
-            <Text style={styles.dismissText}>Dismiss</Text>
-          </TouchableOpacity>
+          <View style={styles.warningActions}>
+            <TouchableOpacity onPress={reloadPacking}>
+              <Text style={styles.retryText}>Retry</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={clearStorageError}>
+              <Text style={styles.dismissText}>Dismiss</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ) : null}
 
-      {/* Summary Card */}
+      {/* Box Completion Progress Card */}
       <DashboardCard
         variant="primaryTint"
-        overline="BOX MANAGEMENT"
-        title={`${boxes.length} ${boxes.length === 1 ? 'Box' : 'Boxes'} Labeled`}
-        subtitle={`${fragileCount} fragile · ${destinationCount} destination ${
-          destinationCount === 1 ? 'room' : 'rooms'
-        }`}
+        overline="BOX PACKING PROGRESS"
+        title={`${boxStats.percent}% Boxes Packed`}
+        subtitle={`${boxStats.packedBoxes} of ${boxStats.totalBoxes} packed · ${boxStats.fragileBoxes} fragile · ${destinationCount} rooms`}
         headerRight={
           <AppButton
             title="+ New Box"
@@ -263,7 +227,14 @@ export default function BoxLabelsScreen() {
           />
         }
         style={styles.summaryCard}
-      />
+      >
+        <ProgressBar
+          progress={boxStats.progress}
+          height={10}
+          trackColor={colors.primaryMuted}
+          style={styles.progressBar}
+        />
+      </DashboardCard>
 
       {/* Search Bar */}
       <AppInput
@@ -289,7 +260,7 @@ export default function BoxLabelsScreen() {
   );
 
   const renderBoxCard = ({ item }) => (
-    <View style={styles.boxCard}>
+    <View style={[styles.boxCard, item.packed && styles.boxCardPacked]}>
       <View style={styles.boxTopRow}>
         <View style={styles.idRow}>
           <View style={styles.idBadge}>
@@ -301,10 +272,36 @@ export default function BoxLabelsScreen() {
             </View>
           ) : null}
         </View>
+
+        <TouchableOpacity
+          style={[
+            styles.packedTogglePill,
+            item.packed && styles.packedToggleActive,
+          ]}
+          onPress={() => toggleBoxPacked(item.id)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: Boolean(item.packed) }}
+          accessibilityLabel={`Mark ${item.id} as ${
+            item.packed ? 'unpacked' : 'packed'
+          }`}
+        >
+          <Text
+            style={[
+              styles.packedToggleText,
+              item.packed && styles.packedToggleTextActive,
+            ]}
+          >
+            {item.packed ? '✓ Packed' : 'Mark Packed'}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.routeBox}>
-        <Text style={styles.routeDest}>To: {item.destinationRoom}</Text>
+        <Text
+          style={[styles.routeDest, item.packed && styles.routeDestPacked]}
+        >
+          To: {item.destinationRoom}
+        </Text>
         <Text style={styles.routeOrigin}>From: {item.room}</Text>
       </View>
 
@@ -339,7 +336,7 @@ export default function BoxLabelsScreen() {
     </View>
   );
 
-  if (isLoading) {
+  if (isLoading && boxes.length === 0) {
     return (
       <SafeAreaView style={styles.safeArea}>
         <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
@@ -376,7 +373,7 @@ export default function BoxLabelsScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
-            onRefresh={() => loadBoxes('refresh')}
+            onRefresh={handleRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />
@@ -433,7 +430,11 @@ export default function BoxLabelsScreen() {
 
                 <View style={styles.labelFooter}>
                   <FakeBarcode />
-                  <Text style={styles.cutHint}>Cut along dashed border</Text>
+                  <Text style={styles.cutHint}>
+                    {previewBox.packed
+                      ? 'Sealed & packed · Cut along dashed border'
+                      : 'Cut along dashed border'}
+                  </Text>
                 </View>
               </View>
 
@@ -545,26 +546,45 @@ export default function BoxLabelsScreen() {
                 error={formErrors.contents}
               />
 
-              <TouchableOpacity
-                style={[
-                  styles.fragileToggle,
-                  fragile && styles.fragileToggleActive,
-                ]}
-                onPress={() => setFragile((prev) => !prev)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: fragile }}
-              >
-                <Text
+              <View style={styles.toggleRow}>
+                <TouchableOpacity
                   style={[
-                    styles.fragileToggleText,
-                    fragile && { color: colors.error },
+                    styles.togglePill,
+                    fragile && styles.fragileToggleActive,
                   ]}
+                  onPress={() => setFragile((prev) => !prev)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: fragile }}
                 >
-                  {fragile
-                    ? '⚠ Marked as FRAGILE — Handle with care'
-                    : 'Mark box as FRAGILE'}
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.togglePillText,
+                      fragile && { color: colors.error },
+                    ]}
+                  >
+                    {fragile ? '⚠ Fragile' : 'Mark Fragile'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.togglePill,
+                    packed && styles.packedFormToggleActive,
+                  ]}
+                  onPress={() => setPacked((prev) => !prev)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: packed }}
+                >
+                  <Text
+                    style={[
+                      styles.togglePillText,
+                      packed && { color: colors.success },
+                    ]}
+                  >
+                    {packed ? '✓ Packed' : 'Mark Packed'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
               <View style={styles.previewActions}>
                 <AppButton
@@ -621,23 +641,31 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.md,
     padding: spacing.md,
     marginBottom: spacing.md,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.sm,
   },
   warningText: {
     ...typography.caption,
     color: colors.warning,
-    flex: 1,
+    marginBottom: spacing.xs,
   },
-  dismissText: {
+  warningActions: {
+    flexDirection: 'row',
+    gap: spacing.base,
+  },
+  retryText: {
     ...typography.caption,
     color: colors.primaryDark,
     fontWeight: typography.fontWeight.bold,
   },
+  dismissText: {
+    ...typography.caption,
+    color: colors.textMuted,
+    fontWeight: typography.fontWeight.semibold,
+  },
   summaryCard: {
     marginBottom: spacing.base,
+  },
+  progressBar: {
+    marginTop: spacing.md,
   },
   newBoxBtn: {
     minHeight: 38,
@@ -665,16 +693,23 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.xl,
     padding: spacing.base,
   },
+  boxCardPacked: {
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.divider,
+  },
   boxTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.sm,
     marginBottom: spacing.sm,
   },
   idRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    flexWrap: 'wrap',
+    gap: spacing.xs + 2,
+    flexShrink: 1,
   },
   idBadge: {
     ...badgeStyles.base,
@@ -701,6 +736,27 @@ const styles = StyleSheet.create({
     color: colors.error,
     fontWeight: typography.fontWeight.bold,
   },
+  packedTogglePill: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs,
+    borderRadius: borderRadius.pill,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+  packedToggleActive: {
+    backgroundColor: colors.successSoft,
+    borderColor: colors.success,
+  },
+  packedToggleText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeight.semibold,
+  },
+  packedToggleTextActive: {
+    color: colors.success,
+    fontWeight: typography.fontWeight.bold,
+  },
   routeBox: {
     backgroundColor: colors.surfaceMuted,
     borderRadius: borderRadius.md,
@@ -712,6 +768,9 @@ const styles = StyleSheet.create({
     ...typography.subtitle,
     color: colors.primaryDark,
     fontWeight: typography.fontWeight.bold,
+  },
+  routeDestPacked: {
+    color: colors.textMuted,
   },
   routeOrigin: {
     ...typography.caption,
@@ -973,20 +1032,29 @@ const styles = StyleSheet.create({
     minHeight: 84,
     textAlignVertical: 'top',
   },
-  fragileToggle: {
+  toggleRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  togglePill: {
+    flex: 1,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: borderRadius.md,
     borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.background,
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing.md,
     alignItems: 'center',
-    marginBottom: spacing.lg,
   },
   fragileToggleActive: {
     borderColor: colors.error,
     backgroundColor: colors.errorSoft,
   },
-  fragileToggleText: {
+  packedFormToggleActive: {
+    borderColor: colors.success,
+    backgroundColor: colors.successSoft,
+  },
+  togglePillText: {
     ...typography.bodySmall,
     color: colors.textSecondary,
     fontWeight: typography.fontWeight.semibold,

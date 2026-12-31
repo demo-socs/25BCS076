@@ -8,6 +8,7 @@
  *   destinationRoom: string, // Destination room in the new home
  *   contents: string,        // Comma/newline-separated contents description
  *   fragile: boolean,        // Whether box needs fragile handling label
+ *   packed: boolean,         // Whether box is sealed and packed
  *   createdAt: string,
  *   updatedAt: string,
  * }
@@ -52,6 +53,7 @@ export function createBox(
     destinationRoom = 'Living Room',
     contents = '',
     fragile = false,
+    packed = false,
     createdAt,
     updatedAt,
   } = {},
@@ -66,6 +68,7 @@ export function createBox(
     destinationRoom: String(destinationRoom || room || 'Other').trim(),
     contents: String(contents || '').trim(),
     fragile: Boolean(fragile),
+    packed: Boolean(packed),
     createdAt: createdAt || nowIso,
     updatedAt: updatedAt || nowIso,
   };
@@ -89,7 +92,34 @@ export function updateBox(box, updates = {}) {
         : box.contents,
     fragile:
       typeof updates.fragile === 'boolean' ? updates.fragile : box.fragile,
+    packed:
+      typeof updates.packed === 'boolean' ? updates.packed : Boolean(box.packed),
     updatedAt: new Date().toISOString(),
+  };
+}
+
+export function toggleBoxPackedStatus(box) {
+  return {
+    ...box,
+    packed: !box.packed,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function getBoxStats(boxes = []) {
+  const totalBoxes = boxes.length;
+  const packedBoxes = boxes.filter((b) => b.packed).length;
+  const unpackedBoxes = totalBoxes - packedBoxes;
+  const fragileBoxes = boxes.filter((b) => b.fragile).length;
+  const progress = totalBoxes > 0 ? packedBoxes / totalBoxes : 0;
+
+  return {
+    totalBoxes,
+    packedBoxes,
+    unpackedBoxes,
+    fragileBoxes,
+    progress,
+    percent: Math.round(progress * 100),
   };
 }
 
@@ -224,6 +254,7 @@ export const SAMPLE_BOXES = [
     destinationRoom: 'Kitchen',
     contents: 'Dinner plates, bowls, drinking glasses, ceramic mugs',
     fragile: true,
+    packed: true,
   }),
   createBox({
     id: 'BOX-102',
@@ -231,6 +262,7 @@ export const SAMPLE_BOXES = [
     destinationRoom: 'Kitchen',
     contents: 'Pots, pans, chopping boards, cooking utensils',
     fragile: false,
+    packed: true,
   }),
   createBox({
     id: 'BOX-103',
@@ -238,6 +270,7 @@ export const SAMPLE_BOXES = [
     destinationRoom: 'Living Room',
     contents: 'Framed wall art, decorative vase, glass candle holders',
     fragile: true,
+    packed: false,
   }),
   createBox({
     id: 'BOX-104',
@@ -245,6 +278,7 @@ export const SAMPLE_BOXES = [
     destinationRoom: 'Master Bedroom',
     contents: 'Bed linens, pillowcases, bath towels, extra blankets',
     fragile: false,
+    packed: true,
   }),
   createBox({
     id: 'BOX-105',
@@ -252,6 +286,7 @@ export const SAMPLE_BOXES = [
     destinationRoom: 'Study',
     contents: 'Monitor, stand, keyboard, chargers, important binders',
     fragile: true,
+    packed: false,
   }),
 ];
 
@@ -260,6 +295,8 @@ export default {
   generateBoxId,
   createBox,
   updateBox,
+  toggleBoxPackedStatus,
+  getBoxStats,
   isValidBox,
   searchBoxes,
   buildPrintableLabelHtml,
