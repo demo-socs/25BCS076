@@ -343,6 +343,17 @@ export default function DashboardScreen({ navigation }) {
           ))}
         </View>
 
+        {/* Address Change Reminders Banner */}
+        <DashboardCard
+          variant="primaryTint"
+          badgeText="Reminders"
+          title="Address Change Tracker"
+          subtitle="Postal forwarding, banks, workplaces & subscriptions"
+          headerRight={<Text style={styles.bannerArrow}>→</Text>}
+          onPress={() => navigation?.navigate('AddressChange')}
+          style={styles.addressBanner}
+        />
+
         {/* Logout Confirmation Card */}
         <DashboardCard
           variant="warmTint"
@@ -530,12 +541,19 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: spacing.md,
-    marginBottom: spacing.xl,
+    marginBottom: spacing.md,
   },
   quickCard: {
     width: '47.5%',
     flexGrow: 1,
     padding: spacing.base,
+  },
+  addressBanner: {
+    marginBottom: spacing.xl,
+  },
+  bannerArrow: {
+    ...typography.title,
+    color: colors.primaryDark,
   },
 
   // Logout Section
