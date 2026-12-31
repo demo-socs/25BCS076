@@ -1,33 +1,11 @@
-import React, { useState } from 'react';
-import WelcomeScreen from './src/screens/WelcomeScreen';
-import LoginScreen from './src/screens/LoginScreen';
-import RegisterScreen from './src/screens/RegisterScreen';
+import React from 'react';
+import { AuthProvider } from './src/context/AuthContext';
+import RootNavigator from './src/navigation/RootNavigator';
 
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState('Welcome');
-
-  if (currentScreen === 'Login') {
-    return (
-      <LoginScreen
-        onBackPress={() => setCurrentScreen('Welcome')}
-        onRegisterPress={() => setCurrentScreen('Register')}
-      />
-    );
-  }
-
-  if (currentScreen === 'Register') {
-    return (
-      <RegisterScreen
-        onBackPress={() => setCurrentScreen('Welcome')}
-        onLoginPress={() => setCurrentScreen('Login')}
-      />
-    );
-  }
-
   return (
-    <WelcomeScreen
-      onLoginPress={() => setCurrentScreen('Login')}
-      onRegisterPress={() => setCurrentScreen('Register')}
-    />
+    <AuthProvider>
+      <RootNavigator />
+    </AuthProvider>
   );
 }

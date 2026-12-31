@@ -1,0 +1,38 @@
+import React from 'react';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import HomeScreen from '../screens/HomeScreen';
+import ProfileScreen from '../screens/ProfileScreen';
+import theme from '../theme/theme';
+
+const Stack = createNativeStackNavigator();
+const { colors, typography } = theme;
+
+export default function AppStack() {
+  return (
+    <Stack.Navigator
+      initialRouteName="Home"
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.primaryDark,
+        headerTitleStyle: {
+          ...typography.title,
+          color: colors.textPrimary,
+        },
+        headerShadowVisible: false,
+        contentStyle: { backgroundColor: colors.background },
+        animation: 'slide_from_right',
+      }}
+    >
+      <Stack.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{ title: 'Account Profile' }}
+      />
+    </Stack.Navigator>
+  );
+}

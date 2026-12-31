@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import AppButton from '../components/AppButton';
 import AppInput from '../components/AppInput';
+import { useAuth } from '../context/AuthContext';
 import theme from '../theme/theme';
 
 const {
@@ -34,6 +35,7 @@ export default function LoginScreen({
   onBackPress,
   onForgotPasswordPress,
 }) {
+  const { login } = useAuth();
   const passwordInputRef = useRef(null);
 
   const [email, setEmail] = useState('');
@@ -95,10 +97,7 @@ export default function LoginScreen({
       if (onLoginSuccess) {
         onLoginSuccess(credentials);
       } else {
-        setFormMessage({
-          type: 'success',
-          text: `Welcome back! Signed in as ${credentials.email}.`,
-        });
+        login(credentials);
       }
     }, 350);
   };
@@ -116,8 +115,10 @@ export default function LoginScreen({
     Keyboard.dismiss();
     if (onBackPress) {
       onBackPress();
-    } else if (navigation?.goBack) {
+    } else if (navigation?.canGoBack?.()) {
       navigation.goBack();
+    } else if (navigation?.navigate) {
+      navigation.navigate('Welcome');
     }
   };
 

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import AppButton from '../components/AppButton';
 import AppInput from '../components/AppInput';
+import { useAuth } from '../context/AuthContext';
 import theme from '../theme/theme';
 
 const {
@@ -37,6 +38,7 @@ export default function RegisterScreen({
   onLoginPress,
   onBackPress,
 }) {
+  const { register } = useAuth();
   const emailRef = useRef(null);
   const phoneRef = useRef(null);
   const passwordRef = useRef(null);
@@ -121,10 +123,7 @@ export default function RegisterScreen({
       if (onRegisterSuccess) {
         onRegisterSuccess(payload);
       } else {
-        setFormMessage({
-          type: 'success',
-          text: `Welcome to MovingMate, ${payload.name}! Your account is ready.`,
-        });
+        register(payload);
       }
     }, 400);
   };
@@ -142,8 +141,10 @@ export default function RegisterScreen({
     Keyboard.dismiss();
     if (onBackPress) {
       onBackPress();
-    } else if (navigation?.goBack) {
+    } else if (navigation?.canGoBack?.()) {
       navigation.goBack();
+    } else if (navigation?.navigate) {
+      navigation.navigate('Welcome');
     }
   };
 
