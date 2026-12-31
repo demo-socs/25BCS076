@@ -35,14 +35,16 @@ export function normalizeStartOfDay(value, fallback = new Date()) {
 
 export function clampDate(date, minimumDate, maximumDate) {
   const safe = normalizeStartOfDay(date);
-  if (minimumDate && isValidDate(minimumDate)) {
-    const min = normalizeStartOfDay(minimumDate);
-    if (safe.getTime() < min.getTime()) return min;
+  const hasMin = minimumDate && isValidDate(minimumDate);
+  const hasMax = maximumDate && isValidDate(maximumDate);
+  const min = hasMin ? normalizeStartOfDay(minimumDate) : null;
+  const max = hasMax ? normalizeStartOfDay(maximumDate) : null;
+
+  if (min && max && min.getTime() > max.getTime()) {
+    return min;
   }
-  if (maximumDate && isValidDate(maximumDate)) {
-    const max = normalizeStartOfDay(maximumDate);
-    if (safe.getTime() > max.getTime()) return max;
-  }
+  if (min && safe.getTime() < min.getTime()) return min;
+  if (max && safe.getTime() > max.getTime()) return max;
   return safe;
 }
 

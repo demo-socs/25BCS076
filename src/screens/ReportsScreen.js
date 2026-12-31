@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -96,10 +96,11 @@ export default function ReportsScreen({ navigation }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  const hasLoadedOnceRef = useRef(false);
+
   const loadSecondaryData = useCallback(
     async (mode = 'initial') => {
-      if (mode === 'refresh') setIsRefreshing(true);
-      else if (mode === 'initial') setIsLoading(true);
+      if (mode === 'initial') setIsLoading(true);
 
       const [addrRes, utilRes, mdayRes, dateRes] = await Promise.all([
         loadUserAddressData(user),
@@ -113,18 +114,15 @@ export default function ReportsScreen({ navigation }) {
       setMovingDayTasks(mdayRes.tasks || []);
       setMoveDate(dateRes.date || null);
       setIsLoading(false);
-      setIsRefreshing(false);
     },
     [user]
   );
 
-  useEffect(() => {
-    loadSecondaryData('initial');
-  }, [loadSecondaryData]);
-
   useFocusEffect(
     useCallback(() => {
-      loadSecondaryData('focus');
+      const mode = hasLoadedOnceRef.current ? 'focus' : 'initial';
+      hasLoadedOnceRef.current = true;
+      loadSecondaryData(mode);
     }, [loadSecondaryData])
   );
 
@@ -182,7 +180,13 @@ export default function ReportsScreen({ navigation }) {
       utilityItems.filter((u) => u.status !== UTILITY_STATUS.COMPLETED).length +
       addressItems.filter((a) => a.status !== ADDRESS_STATUS.CONFIRMED).length;
 
-    const daysLeft = moveDate ? getDaysDiff(moveDate.toISOString()) : null;
+    const moveDateIso =
+      moveDate instanceof Date && !Number.isNaN(moveDate.getTime())
+        ? moveDate.toISOString()
+        : typeof moveDate === 'string'
+          ? moveDate
+          : null;
+    const daysLeft = moveDateIso ? getDaysDiff(moveDateIso) : null;
 
     return {
       totalTasksCombined,

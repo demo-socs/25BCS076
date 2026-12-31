@@ -109,27 +109,45 @@ export function packingReducer(state, action) {
       };
     }
 
-    case PACKING_ACTIONS.DELETE_ITEM:
+    case PACKING_ACTIONS.DELETE_ITEM: {
+      const targetId =
+        typeof action.payload === 'string'
+          ? action.payload
+          : action.payload?.id;
+      if (!targetId) return state;
       return {
         ...state,
-        items: state.items.filter((item) => item.id !== action.payload),
+        items: state.items.filter((item) => item.id !== targetId),
       };
+    }
 
-    case PACKING_ACTIONS.TOGGLE_ITEM_PACKED:
+    case PACKING_ACTIONS.TOGGLE_ITEM_PACKED: {
+      const targetId =
+        typeof action.payload === 'string'
+          ? action.payload
+          : action.payload?.id;
+      if (!targetId) return state;
       return {
         ...state,
         items: state.items.map((item) =>
-          item.id === action.payload ? togglePackedStatus(item) : item
+          item.id === targetId ? togglePackedStatus(item) : item
         ),
       };
+    }
 
-    case PACKING_ACTIONS.TOGGLE_ITEM_FRAGILE:
+    case PACKING_ACTIONS.TOGGLE_ITEM_FRAGILE: {
+      const targetId =
+        typeof action.payload === 'string'
+          ? action.payload
+          : action.payload?.id;
+      if (!targetId) return state;
       return {
         ...state,
         items: state.items.map((item) =>
-          item.id === action.payload ? toggleFragileStatus(item) : item
+          item.id === targetId ? toggleFragileStatus(item) : item
         ),
       };
+    }
 
     case PACKING_ACTIONS.ADD_BOX: {
       const newBox = createBox(action.payload, state.boxes);
@@ -150,19 +168,31 @@ export function packingReducer(state, action) {
       };
     }
 
-    case PACKING_ACTIONS.DELETE_BOX:
+    case PACKING_ACTIONS.DELETE_BOX: {
+      const targetId =
+        typeof action.payload === 'string'
+          ? action.payload
+          : action.payload?.id;
+      if (!targetId) return state;
       return {
         ...state,
-        boxes: state.boxes.filter((box) => box.id !== action.payload),
+        boxes: state.boxes.filter((box) => box.id !== targetId),
       };
+    }
 
-    case PACKING_ACTIONS.TOGGLE_BOX_PACKED:
+    case PACKING_ACTIONS.TOGGLE_BOX_PACKED: {
+      const targetId =
+        typeof action.payload === 'string'
+          ? action.payload
+          : action.payload?.id;
+      if (!targetId) return state;
       return {
         ...state,
         boxes: state.boxes.map((box) =>
-          box.id === action.payload ? toggleBoxPackedStatus(box) : box
+          box.id === targetId ? toggleBoxPackedStatus(box) : box
         ),
       };
+    }
 
     default:
       return state;

@@ -113,13 +113,13 @@ export default function HouseholdScreen({ navigation }) {
     [user, storageKey]
   );
 
-  useEffect(() => {
-    loadData('initial');
-  }, [loadData]);
+  const hasLoadedOnceRef = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
-      loadData('focus');
+      const mode = hasLoadedOnceRef.current ? 'focus' : 'initial';
+      hasLoadedOnceRef.current = true;
+      loadData(mode);
     }, [loadData])
   );
 

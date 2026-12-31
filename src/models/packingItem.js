@@ -92,6 +92,7 @@ export function isValidPackingItem(item) {
     typeof item.name === 'string' &&
     item.name.trim().length > 0 &&
     typeof item.quantity === 'number' &&
+    Number.isFinite(item.quantity) &&
     item.quantity > 0 &&
     typeof item.room === 'string' &&
     typeof item.fragile === 'boolean' &&

@@ -5,7 +5,7 @@
  */
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export const PHONE_ALLOWED_CHARS_REGEX = /^[+\d\s().-]+$/;
+export const PHONE_ALLOWED_CHARS_REGEX = /^\+?[\d\s().-]+$/;
 
 export function extractDigits(value = '') {
   return String(value).replace(/\D/g, '');
@@ -35,7 +35,7 @@ export function validateEmail(value) {
   if (requiredError) return requiredError;
 
   const trimmed = String(value).trim();
-  if (!EMAIL_REGEX.test(trimmed)) {
+  if (!EMAIL_REGEX.test(trimmed) || trimmed.includes('..')) {
     return 'Please enter a valid email address (e.g. name@example.com).';
   }
   return null;
@@ -58,7 +58,7 @@ export function validatePhone(value, { minDigits = 7, maxDigits = 15 } = {}) {
 }
 
 export function validatePassword(value, { minLength = 6 } = {}) {
-  if (!value || String(value).length === 0) {
+  if (!value || String(value).trim().length === 0) {
     return 'Password is required.';
   }
   if (String(value).length < minLength) {

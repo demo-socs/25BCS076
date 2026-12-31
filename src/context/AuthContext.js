@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { validateEmail, validatePassword } from '../utils/validation';
 
 const USERS_STORAGE_KEY = '@movingmate/users';
 const SESSION_STORAGE_KEY = '@movingmate/session';
@@ -99,11 +100,14 @@ export function AuthProvider({ children }) {
   const register = useCallback(async ({ name, email, phone, password }) => {
     try {
       const normalizedEmail = normalizeEmail(email);
-      if (!normalizedEmail || !password) {
-        return {
-          success: false,
-          error: 'Email and password are required to register.',
-        };
+      const emailErr = validateEmail(normalizedEmail);
+      if (emailErr) {
+        return { success: false, field: 'email', error: emailErr };
+      }
+
+      const passwordErr = validatePassword(password, { minLength: 6 });
+      if (passwordErr) {
+        return { success: false, field: 'password', error: passwordErr };
       }
 
       const users = await readStoredUsers();

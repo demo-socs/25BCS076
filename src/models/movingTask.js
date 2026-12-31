@@ -202,17 +202,28 @@ export function updateMovingTask(task, updates = {}) {
       ? updates.priority
       : task.priority || TASK_PRIORITIES.MEDIUM;
 
+  const nextDueDate = (() => {
+    if (!updates.dueDate) return task.dueDate;
+    const candidate = new Date(updates.dueDate);
+    if (Number.isNaN(candidate.getTime())) return task.dueDate;
+    return candidate.toISOString();
+  })();
+
+  const nextTitle =
+    typeof updates.title === 'string' && updates.title.trim().length > 0
+      ? updates.title.trim()
+      : task.title;
+
   return {
     ...task,
-    title:
-      typeof updates.title === 'string' ? updates.title.trim() : task.title,
+    title: nextTitle,
     description:
       typeof updates.description === 'string'
         ? updates.description.trim()
         : task.description,
     category: nextCategory,
     priority: nextPriority,
-    dueDate: updates.dueDate ? toIsoDate(updates.dueDate) : task.dueDate,
+    dueDate: nextDueDate,
     completed: nextCompleted,
     status: nextCompleted ? TASK_STATUS.COMPLETED : TASK_STATUS.PENDING,
     completedAt: nextCompleted
@@ -238,7 +249,9 @@ export function isValidMovingTask(task) {
     !Number.isNaN(new Date(task.dueDate).getTime()) &&
     typeof task.completed === 'boolean' &&
     typeof task.createdAt === 'string' &&
-    typeof task.updatedAt === 'string'
+    !Number.isNaN(new Date(task.createdAt).getTime()) &&
+    typeof task.updatedAt === 'string' &&
+    !Number.isNaN(new Date(task.updatedAt).getTime())
   );
 }
 

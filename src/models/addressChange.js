@@ -190,7 +190,13 @@ export function updateAddressChange(item, updates = {}) {
       updates.status && VALID_STATUSES.has(updates.status)
         ? updates.status
         : item.status,
-    deadline: updates.deadline ? toIsoDate(updates.deadline) : item.deadline,
+    deadline: (() => {
+      if (!updates.deadline) return item.deadline;
+      const parsed = new Date(updates.deadline);
+      return Number.isNaN(parsed.getTime())
+        ? item.deadline
+        : toIsoDate(updates.deadline);
+    })(),
     reminder:
       updates.reminder && VALID_REMINDERS.has(updates.reminder)
         ? updates.reminder

@@ -155,7 +155,9 @@ export function searchBoxes(boxes = [], query = '') {
       .toLowerCase()
       .includes(trimmed);
     const fragileMatch =
-      box.fragile && ('fragile'.includes(trimmed) || trimmed.includes('fragile'));
+      box.fragile &&
+      trimmed.length >= 3 &&
+      ('fragile'.includes(trimmed) || trimmed.includes('fragile'));
 
     return idMatch || roomMatch || destMatch || contentsMatch || fragileMatch;
   });

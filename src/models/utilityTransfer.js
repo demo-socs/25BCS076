@@ -210,9 +210,13 @@ export function updateUtilityTransfer(item, updates = {}) {
       typeof updates.newAddress === 'string'
         ? updates.newAddress.trim()
         : item.newAddress,
-    transferDate: updates.transferDate
-      ? toIsoDate(updates.transferDate)
-      : item.transferDate,
+    transferDate: (() => {
+      if (!updates.transferDate) return item.transferDate;
+      const parsed = new Date(updates.transferDate);
+      return Number.isNaN(parsed.getTime())
+        ? item.transferDate
+        : toIsoDate(updates.transferDate);
+    })(),
     status: nextStatus,
     completed: nextStatus === UTILITY_STATUS.COMPLETED,
     notes:

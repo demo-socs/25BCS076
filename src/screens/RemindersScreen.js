@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -117,13 +117,13 @@ export default function RemindersScreen() {
     [user]
   );
 
-  useEffect(() => {
-    loadAll('initial');
-  }, [loadAll]);
+  const hasLoadedOnceRef = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
-      loadAll('focus');
+      const mode = hasLoadedOnceRef.current ? 'focus' : 'initial';
+      hasLoadedOnceRef.current = true;
+      loadAll(mode);
     }, [loadAll])
   );
 
