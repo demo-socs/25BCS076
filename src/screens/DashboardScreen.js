@@ -362,6 +362,17 @@ export default function DashboardScreen({ navigation }) {
           subtitle="Electricity, water, gas, internet & other home services"
           headerRight={<Text style={styles.bannerArrow}>→</Text>}
           onPress={() => navigation?.navigate('Utilities')}
+          style={styles.moduleBanner}
+        />
+
+        {/* Moving-Day Checklist Banner */}
+        <DashboardCard
+          variant="elevated"
+          badgeText="Move Day"
+          title="Moving-Day Checklist"
+          subtitle="Loading, transport, movers, keys, cleaning & inspection"
+          headerRight={<Text style={styles.bannerArrow}>→</Text>}
+          onPress={() => navigation?.navigate('MovingDay')}
           style={styles.addressBanner}
         />
 

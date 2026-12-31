@@ -7,6 +7,7 @@ import PackingScreen from '../screens/PackingScreen';
 import BoxLabelsScreen from '../screens/BoxLabelsScreen';
 import AddressChangeScreen from '../screens/AddressChangeScreen';
 import UtilitiesScreen from '../screens/UtilitiesScreen';
+import MovingDayScreen from '../screens/MovingDayScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import theme from '../theme/theme';
 
@@ -63,6 +64,11 @@ export default function AppStack() {
         name="Utilities"
         component={UtilitiesScreen}
         options={{ title: 'Utility Transfers' }}
+      />
+      <Stack.Screen
+        name="MovingDay"
+        component={MovingDayScreen}
+        options={{ title: 'Moving Day' }}
       />
       <Stack.Screen
         name="Profile"
