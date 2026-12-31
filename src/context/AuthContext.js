@@ -53,28 +53,43 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    async function restoreSession() {
-      try {
-        const savedSession = await readStoredSession();
-        if (isMounted && savedSession) {
-          setUser(savedSession);
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+  const restoreSession = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const savedSession = await readStoredSession();
+      if (!savedSession?.email) {
+        setUser(null);
+        return null;
       }
+
+      // Verify the saved session still maps to a valid local account
+      const users = await readStoredUsers();
+      const matchedAccount = users.find(
+        (account) =>
+          (savedSession.id && account.id === savedSession.id) ||
+          normalizeEmail(account.email) === normalizeEmail(savedSession.email)
+      );
+
+      if (!matchedAccount) {
+        await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
+        setUser(null);
+        return null;
+      }
+
+      const safeUser = sanitizeUser(matchedAccount);
+      setUser(safeUser);
+      return safeUser;
+    } catch {
+      setUser(null);
+      return null;
+    } finally {
+      setIsLoading(false);
     }
-
-    restoreSession();
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
+
+  useEffect(() => {
+    restoreSession();
+  }, [restoreSession]);
 
   /**
    * Registers a new local user account in AsyncStorage.
@@ -196,8 +211,9 @@ export function AuthProvider({ children }) {
       register,
       login,
       logout,
+      restoreSession,
     }),
-    [user, isLoading, register, login, logout]
+    [user, isLoading, register, login, logout, restoreSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
