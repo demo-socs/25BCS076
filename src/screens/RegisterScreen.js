@@ -82,7 +82,7 @@ export default function RegisterScreen({
     }));
   };
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     Keyboard.dismiss();
     setFormMessage(null);
 
@@ -111,15 +111,26 @@ export default function RegisterScreen({
       password,
     };
 
-    // Simulate a brief registration request until backend auth is connected
-    setTimeout(() => {
-      setIsSubmitting(false);
-      if (onRegisterSuccess) {
-        onRegisterSuccess(payload);
-      } else {
-        register(payload);
+    try {
+      const result = await register(payload);
+      if (!result?.success) {
+        if (result?.field) {
+          setErrors((prev) => ({ ...prev, [result.field]: result.error }));
+        }
+        setFormMessage({
+          type: 'error',
+          text:
+            result?.error || 'Unable to create your account. Please try again.',
+        });
+        return;
       }
-    }, 400);
+
+      if (onRegisterSuccess) {
+        onRegisterSuccess(result.user);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleLoginNavigate = () => {

@@ -72,7 +72,7 @@ export default function LoginScreen({
     if (formMessage) setFormMessage(null);
   };
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     Keyboard.dismiss();
     setFormMessage(null);
 
@@ -93,15 +93,25 @@ export default function LoginScreen({
     setIsSubmitting(true);
     const credentials = { email: email.trim().toLowerCase(), password };
 
-    // Simulate a brief authentication check until backend auth is wired up
-    setTimeout(() => {
-      setIsSubmitting(false);
-      if (onLoginSuccess) {
-        onLoginSuccess(credentials);
-      } else {
-        login(credentials);
+    try {
+      const result = await login(credentials);
+      if (!result?.success) {
+        if (result?.field) {
+          setErrors((prev) => ({ ...prev, [result.field]: result.error }));
+        }
+        setFormMessage({
+          type: 'error',
+          text: result?.error || 'Unable to log in. Please try again.',
+        });
+        return;
       }
-    }, 350);
+
+      if (onLoginSuccess) {
+        onLoginSuccess(result.user);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleRegisterNavigate = () => {
