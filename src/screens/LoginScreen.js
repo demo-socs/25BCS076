@@ -14,6 +14,11 @@ import {
 import AppButton from '../components/AppButton';
 import AppInput from '../components/AppInput';
 import { useAuth } from '../context/AuthContext';
+import {
+  validateEmail,
+  validateLoginForm,
+  validatePassword,
+} from '../utils/validation';
 import theme from '../theme/theme';
 
 const {
@@ -25,8 +30,6 @@ const {
   cardStyles,
   layout,
 } = theme;
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginScreen({
   navigation,
@@ -44,24 +47,13 @@ export default function LoginScreen({
   const [formMessage, setFormMessage] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const validateForm = () => {
-    const nextErrors = {};
-    const trimmedEmail = email.trim();
-
-    if (!trimmedEmail) {
-      nextErrors.email = 'Please enter your email address.';
-    } else if (!EMAIL_REGEX.test(trimmedEmail)) {
-      nextErrors.email = 'Please enter a valid email address.';
-    }
-
-    if (!password) {
-      nextErrors.password = 'Please enter your password.';
-    } else if (password.length < 6) {
-      nextErrors.password = 'Password must be at least 6 characters.';
-    }
-
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+  const validateField = (field, value) => {
+    const message =
+      field === 'email' ? validateEmail(value) : validatePassword(value);
+    setErrors((prev) => ({
+      ...prev,
+      [field]: message || undefined,
+    }));
   };
 
   const handleEmailChange = (value) => {
@@ -84,7 +76,17 @@ export default function LoginScreen({
     Keyboard.dismiss();
     setFormMessage(null);
 
-    if (!validateForm()) {
+    const { errors: nextErrors, isValid } = validateLoginForm({
+      email,
+      password,
+    });
+    setErrors(nextErrors);
+
+    if (!isValid) {
+      setFormMessage({
+        type: 'error',
+        text: 'Please fix the highlighted fields before logging in.',
+      });
       return;
     }
 
@@ -183,15 +185,20 @@ export default function LoginScreen({
                   styles.banner,
                   formMessage.type === 'success'
                     ? styles.bannerSuccess
-                    : styles.bannerInfo,
+                    : formMessage.type === 'error'
+                      ? styles.bannerError
+                      : styles.bannerInfo,
                 ]}
+                accessibilityLiveRegion="polite"
               >
                 <Text
                   style={[
                     styles.bannerText,
                     formMessage.type === 'success'
                       ? styles.bannerTextSuccess
-                      : styles.bannerTextInfo,
+                      : formMessage.type === 'error'
+                        ? styles.bannerTextError
+                        : styles.bannerTextInfo,
                   ]}
                 >
                   {formMessage.text}
@@ -203,6 +210,7 @@ export default function LoginScreen({
               label="Email address"
               value={email}
               onChangeText={handleEmailChange}
+              onBlur={() => validateField('email', email)}
               placeholder="you@example.com"
               keyboardType="email-address"
               autoCapitalize="none"
@@ -221,6 +229,7 @@ export default function LoginScreen({
               onRightLabelPress={handleForgotPassword}
               value={password}
               onChangeText={handlePasswordChange}
+              onBlur={() => validateField('password', password)}
               placeholder="Enter your password"
               secureTextEntry
               showPasswordToggle
@@ -369,6 +378,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.infoSoft,
     borderColor: '#C6DAEC',
   },
+  bannerError: {
+    backgroundColor: colors.errorSoft,
+    borderColor: '#EBC2C2',
+  },
   bannerText: {
     ...typography.bodySmall,
     fontWeight: typography.fontWeight.medium,
@@ -378,6 +391,9 @@ const styles = StyleSheet.create({
   },
   bannerTextInfo: {
     color: colors.info,
+  },
+  bannerTextError: {
+    color: colors.error,
   },
   loginButton: {
     marginTop: spacing.sm,

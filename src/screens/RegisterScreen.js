@@ -14,6 +14,14 @@ import {
 import AppButton from '../components/AppButton';
 import AppInput from '../components/AppInput';
 import { useAuth } from '../context/AuthContext';
+import {
+  validateConfirmPassword,
+  validateEmail,
+  validateName,
+  validatePassword,
+  validatePhone,
+  validateRegisterForm,
+} from '../utils/validation';
 import theme from '../theme/theme';
 
 const {
@@ -25,12 +33,6 @@ const {
   cardStyles,
   layout,
 } = theme;
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function countDigits(value) {
-  return value.replace(/\D/g, '').length;
-}
 
 export default function RegisterScreen({
   navigation,
@@ -60,52 +62,44 @@ export default function RegisterScreen({
     if (formMessage) setFormMessage(null);
   };
 
-  const validateForm = () => {
-    const nextErrors = {};
-    const trimmedName = name.trim();
-    const trimmedEmail = email.trim();
-    const trimmedPhone = phone.trim();
-    const phoneDigits = countDigits(trimmedPhone);
-
-    if (!trimmedName) {
-      nextErrors.name = 'Please enter your full name.';
-    } else if (trimmedName.length < 2) {
-      nextErrors.name = 'Name must be at least 2 characters.';
+  const validateField = (field, overrideValue) => {
+    let message = null;
+    if (field === 'name') message = validateName(overrideValue ?? name);
+    if (field === 'email') message = validateEmail(overrideValue ?? email);
+    if (field === 'phone') message = validatePhone(overrideValue ?? phone);
+    if (field === 'password') {
+      message = validatePassword(overrideValue ?? password);
     }
-
-    if (!trimmedEmail) {
-      nextErrors.email = 'Please enter your email address.';
-    } else if (!EMAIL_REGEX.test(trimmedEmail)) {
-      nextErrors.email = 'Please enter a valid email address.';
+    if (field === 'confirmPassword') {
+      message = validateConfirmPassword(
+        password,
+        overrideValue ?? confirmPassword
+      );
     }
-
-    if (!trimmedPhone) {
-      nextErrors.phone = 'Please enter your phone number.';
-    } else if (phoneDigits < 7 || phoneDigits > 15) {
-      nextErrors.phone = 'Please enter a valid phone number (7–15 digits).';
-    }
-
-    if (!password) {
-      nextErrors.password = 'Please create a password.';
-    } else if (password.length < 6) {
-      nextErrors.password = 'Password must be at least 6 characters.';
-    }
-
-    if (!confirmPassword) {
-      nextErrors.confirmPassword = 'Please confirm your password.';
-    } else if (confirmPassword !== password) {
-      nextErrors.confirmPassword = 'Passwords do not match.';
-    }
-
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+    setErrors((prev) => ({
+      ...prev,
+      [field]: message || undefined,
+    }));
   };
 
   const handleRegister = () => {
     Keyboard.dismiss();
     setFormMessage(null);
 
-    if (!validateForm()) {
+    const { errors: nextErrors, isValid } = validateRegisterForm({
+      name,
+      email,
+      phone,
+      password,
+      confirmPassword,
+    });
+    setErrors(nextErrors);
+
+    if (!isValid) {
+      setFormMessage({
+        type: 'error',
+        text: 'Please fix the highlighted fields before creating your account.',
+      });
       return;
     }
 
@@ -197,15 +191,20 @@ export default function RegisterScreen({
                   styles.banner,
                   formMessage.type === 'success'
                     ? styles.bannerSuccess
-                    : styles.bannerInfo,
+                    : formMessage.type === 'error'
+                      ? styles.bannerError
+                      : styles.bannerInfo,
                 ]}
+                accessibilityLiveRegion="polite"
               >
                 <Text
                   style={[
                     styles.bannerText,
                     formMessage.type === 'success'
                       ? styles.bannerTextSuccess
-                      : styles.bannerTextInfo,
+                      : formMessage.type === 'error'
+                        ? styles.bannerTextError
+                        : styles.bannerTextInfo,
                   ]}
                 >
                   {formMessage.text}
@@ -220,6 +219,7 @@ export default function RegisterScreen({
                 setName(text);
                 clearFieldError('name');
               }}
+              onBlur={() => validateField('name')}
               placeholder="e.g. Alex Morgan"
               autoCapitalize="words"
               autoCorrect={false}
@@ -238,6 +238,7 @@ export default function RegisterScreen({
                 setEmail(text);
                 clearFieldError('email');
               }}
+              onBlur={() => validateField('email')}
               placeholder="you@example.com"
               keyboardType="email-address"
               autoCapitalize="none"
@@ -257,6 +258,7 @@ export default function RegisterScreen({
                 setPhone(text);
                 clearFieldError('phone');
               }}
+              onBlur={() => validateField('phone')}
               placeholder="+1 (555) 234-5678"
               keyboardType="phone-pad"
               autoComplete="tel"
@@ -273,10 +275,16 @@ export default function RegisterScreen({
               onChangeText={(text) => {
                 setPassword(text);
                 clearFieldError('password');
-                if (errors.confirmPassword && confirmPassword === text) {
-                  clearFieldError('confirmPassword');
+                if (confirmPassword) {
+                  setErrors((prev) => ({
+                    ...prev,
+                    confirmPassword:
+                      validateConfirmPassword(text, confirmPassword) ||
+                      undefined,
+                  }));
                 }
               }}
+              onBlur={() => validateField('password')}
               placeholder="Minimum 6 characters"
               secureTextEntry
               showPasswordToggle
@@ -297,6 +305,7 @@ export default function RegisterScreen({
                 setConfirmPassword(text);
                 clearFieldError('confirmPassword');
               }}
+              onBlur={() => validateField('confirmPassword')}
               placeholder="Re-enter your password"
               secureTextEntry
               showPasswordToggle
@@ -450,6 +459,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.infoSoft,
     borderColor: '#C6DAEC',
   },
+  bannerError: {
+    backgroundColor: colors.errorSoft,
+    borderColor: '#EBC2C2',
+  },
   bannerText: {
     ...typography.bodySmall,
     fontWeight: typography.fontWeight.medium,
@@ -459,6 +472,9 @@ const styles = StyleSheet.create({
   },
   bannerTextInfo: {
     color: colors.info,
+  },
+  bannerTextError: {
+    color: colors.error,
   },
   submitButton: {
     marginTop: spacing.xs,
