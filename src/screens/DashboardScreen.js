@@ -20,6 +20,8 @@ import AppDatePicker, {
 import DashboardCard from '../components/DashboardCard';
 import ProgressBar from '../components/ProgressBar';
 import { useAuth } from '../context/AuthContext';
+import { useTasks } from '../context/TasksContext';
+import { sortTasksByDueDate } from '../models/movingTask';
 import theme from '../theme/theme';
 
 const {
@@ -31,14 +33,6 @@ const {
   layout,
   opacity,
 } = theme;
-
-const DEFAULT_MILESTONES = [
-  { id: 'm1', label: 'Confirm moving date & budget', done: true },
-  { id: 'm2', label: 'Declutter & sort each room', done: true },
-  { id: 'm3', label: 'Pack fragile kitchen items', done: false },
-  { id: 'm4', label: 'Schedule utilities & internet transfer', done: false },
-  { id: 'm5', label: 'Pack first-night essentials box', done: false },
-];
 
 const QUICK_ACTIONS = [
   {
@@ -118,9 +112,9 @@ function getMoveStage(daysLeft) {
 
 export default function DashboardScreen({ navigation }) {
   const { user, logout } = useAuth();
+  const { tasks, stats, toggleComplete } = useTasks();
   const userKey = user?.id || user?.email || 'guest';
   const moveDateStorageKey = `@movingmate/moveDate/${userKey}`;
-  const milestonesStorageKey = `@movingmate/milestones/${userKey}`;
 
   const today = useMemo(() => normalizeStartOfDay(new Date()), []);
   const maxMoveDate = useMemo(() => {
@@ -130,53 +124,36 @@ export default function DashboardScreen({ navigation }) {
   }, [today]);
 
   const [moveDate, setMoveDate] = useState(createDefaultMoveDate);
-  const [milestones, setMilestones] = useState(DEFAULT_MILESTONES);
 
   useEffect(() => {
     let isMounted = true;
 
-    async function loadDashboardState() {
+    async function loadMoveDate() {
       try {
-        const [savedDate, savedMilestones] = await Promise.all([
-          AsyncStorage.getItem(moveDateStorageKey),
-          AsyncStorage.getItem(milestonesStorageKey),
-        ]);
-
-        if (!isMounted) return;
-
-        if (savedDate) {
-          const parsed = new Date(savedDate);
-          if (!Number.isNaN(parsed.getTime())) {
-            setMoveDate(parsed);
-          }
-        }
-        if (savedMilestones) {
-          const parsed = JSON.parse(savedMilestones);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setMilestones(parsed);
-          }
+        const savedDate = await AsyncStorage.getItem(moveDateStorageKey);
+        if (!isMounted || !savedDate) return;
+        const parsed = new Date(savedDate);
+        if (!Number.isNaN(parsed.getTime())) {
+          setMoveDate(parsed);
         }
       } catch {
-        // Keep safe defaults if local storage read fails
+        // Keep safe default if local storage read fails
       }
     }
 
-    loadDashboardState();
+    loadMoveDate();
     return () => {
       isMounted = false;
     };
-  }, [moveDateStorageKey, milestonesStorageKey]);
+  }, [moveDateStorageKey]);
 
   const daysRemaining = useMemo(() => getDaysUntil(moveDate), [moveDate]);
   const moveStage = useMemo(() => getMoveStage(daysRemaining), [daysRemaining]);
 
-  const completedCount = useMemo(
-    () => milestones.filter((item) => item.done).length,
-    [milestones]
+  const previewTasks = useMemo(
+    () => sortTasksByDueDate(tasks).slice(0, 5),
+    [tasks]
   );
-  const progressRatio =
-    milestones.length > 0 ? completedCount / milestones.length : 0;
-  const progressPercent = Math.round(progressRatio * 100);
 
   const handleMoveDateChange = async (selectedDate) => {
     if (!isValidDate(selectedDate)) return;
@@ -184,21 +161,6 @@ export default function DashboardScreen({ navigation }) {
     setMoveDate(safeDate);
     try {
       await AsyncStorage.setItem(moveDateStorageKey, safeDate.toISOString());
-    } catch {
-      // Ignore write failure for non-critical preference
-    }
-  };
-
-  const toggleMilestone = async (id) => {
-    const nextMilestones = milestones.map((item) =>
-      item.id === id ? { ...item, done: !item.done } : item
-    );
-    setMilestones(nextMilestones);
-    try {
-      await AsyncStorage.setItem(
-        milestonesStorageKey,
-        JSON.stringify(nextMilestones)
-      );
     } catch {
       // Ignore write failure for non-critical preference
     }
@@ -323,49 +285,52 @@ export default function DashboardScreen({ navigation }) {
         <DashboardCard
           variant="elevated"
           overline="RELOCATION PROGRESS"
-          title={`${progressPercent}% Ready to Move`}
-          subtitle={`${completedCount} of ${milestones.length} key milestones completed`}
+          title={`${stats.percent}% Ready to Move`}
+          subtitle={`${stats.completed} of ${stats.total} moving tasks completed`}
           headerRight={
             <View style={styles.percentPill}>
               <Text style={styles.percentPillText}>
-                {completedCount}/{milestones.length}
+                {stats.completed}/{stats.total}
               </Text>
             </View>
           }
           style={styles.progressCard}
         >
           <ProgressBar
-            progress={progressRatio}
+            progress={stats.progress}
             height={12}
             style={styles.progressBar}
           />
 
           <View style={styles.milestoneList}>
-            {milestones.map((item) => (
+            {previewTasks.map((item) => (
               <TouchableOpacity
                 key={item.id}
                 style={styles.milestoneRow}
-                onPress={() => toggleMilestone(item.id)}
+                onPress={() => toggleComplete(item.id)}
                 activeOpacity={opacity.pressed}
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: item.done }}
-                accessibilityLabel={item.label}
+                accessibilityState={{ checked: item.completed }}
+                accessibilityLabel={item.title}
               >
                 <View
                   style={[
                     styles.checkbox,
-                    item.done && styles.checkboxChecked,
+                    item.completed && styles.checkboxChecked,
                   ]}
                 >
-                  {item.done ? <Text style={styles.checkmark}>✓</Text> : null}
+                  {item.completed ? (
+                    <Text style={styles.checkmark}>✓</Text>
+                  ) : null}
                 </View>
                 <Text
                   style={[
                     styles.milestoneText,
-                    item.done && styles.milestoneTextDone,
+                    item.completed && styles.milestoneTextDone,
                   ]}
+                  numberOfLines={1}
                 >
-                  {item.label}
+                  {item.title}
                 </Text>
               </TouchableOpacity>
             ))}

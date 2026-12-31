@@ -47,7 +47,13 @@ function formatDueDateInfo(dueDateIso, completed) {
   return { label: `Due ${formatted}`, tone: 'normal' };
 }
 
-export default function TaskItem({ task, onToggle, onPress }) {
+export default function TaskItem({
+  task,
+  onToggle,
+  onPress,
+  onEdit,
+  onDelete,
+}) {
   const categoryMeta = getCategoryMeta(task.category);
   const priorityMeta = getPriorityMeta(task.priority);
   const dueInfo = formatDueDateInfo(task.dueDate, task.completed);
@@ -135,21 +141,50 @@ export default function TaskItem({ task, onToggle, onPress }) {
           </Text>
         ) : null}
 
-        <View style={styles.statusRow}>
-          <View
-            style={[
-              styles.statusDot,
-              task.completed ? styles.statusDotDone : styles.statusDotPending,
-            ]}
-          />
-          <Text
-            style={[
-              styles.statusLabel,
-              task.completed && styles.statusLabelDone,
-            ]}
-          >
-            {task.completed ? 'Completed' : 'Pending'}
-          </Text>
+        <View style={styles.footerRow}>
+          <View style={styles.statusRow}>
+            <View
+              style={[
+                styles.statusDot,
+                task.completed ? styles.statusDotDone : styles.statusDotPending,
+              ]}
+            />
+            <Text
+              style={[
+                styles.statusLabel,
+                task.completed && styles.statusLabelDone,
+              ]}
+            >
+              {task.completed ? 'Completed' : 'Pending'}
+            </Text>
+          </View>
+
+          {(onEdit || onDelete) && (
+            <View style={styles.actionRow}>
+              {onEdit ? (
+                <TouchableOpacity
+                  style={styles.actionPill}
+                  onPress={() => onEdit(task)}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit ${task.title}`}
+                >
+                  <Text style={styles.editText}>Edit</Text>
+                </TouchableOpacity>
+              ) : null}
+              {onDelete ? (
+                <TouchableOpacity
+                  style={[styles.actionPill, styles.deletePill]}
+                  onPress={() => onDelete(task)}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${task.title}`}
+                >
+                  <Text style={styles.deleteText}>Delete</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          )}
         </View>
       </View>
     </TouchableOpacity>
@@ -251,9 +286,39 @@ const styles = StyleSheet.create({
   descriptionCompleted: {
     color: colors.textDisabled,
   },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  actionPill: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
+    borderRadius: borderRadius.pill,
+    backgroundColor: colors.primarySoft,
+  },
+  deletePill: {
+    backgroundColor: colors.errorSoft,
+  },
+  editText: {
+    ...typography.caption,
+    color: colors.primaryDark,
+    fontWeight: typography.fontWeight.semibold,
+  },
+  deleteText: {
+    ...typography.caption,
+    color: colors.error,
+    fontWeight: typography.fontWeight.semibold,
   },
   statusDot: {
     width: 6,

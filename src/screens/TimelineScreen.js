@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   RefreshControl,
   SafeAreaView,
@@ -11,20 +12,15 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect } from '@react-navigation/native';
 import AppButton from '../components/AppButton';
 import DashboardCard from '../components/DashboardCard';
 import ProgressBar from '../components/ProgressBar';
 import TaskItem from '../components/TaskItem';
-import { useAuth } from '../context/AuthContext';
+import { useTasks } from '../context/TasksContext';
 import {
   TASK_CATEGORY_LIST,
-  createSampleTasks,
   filterTasksByCategory,
-  getTaskStats,
   sortTasksByDueDate,
-  toggleTaskCompletion,
 } from '../models/movingTask';
 import theme from '../theme/theme';
 
@@ -43,80 +39,45 @@ const FILTER_OPTIONS = [
 ];
 
 export default function TimelineScreen({ navigation }) {
-  const { user } = useAuth();
-  const userKey = user?.id || user?.email || 'guest';
-  const tasksStorageKey = `@movingmate/tasks/${userKey}`;
-  const moveDateStorageKey = `@movingmate/moveDate/${userKey}`;
+  const {
+    tasks,
+    stats,
+    isLoading,
+    toggleComplete,
+    deleteTask,
+    reloadTasks,
+  } = useTasks();
 
-  const [tasks, setTasks] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const loadTasks = useCallback(
-    async (mode = 'initial') => {
-      if (mode === 'refresh') {
-        setIsRefreshing(true);
-      } else if (mode === 'initial') {
-        setIsLoading(true);
-      }
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await reloadTasks();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
-      try {
-        const [savedTasksRaw, savedMoveDate] = await Promise.all([
-          AsyncStorage.getItem(tasksStorageKey),
-          AsyncStorage.getItem(moveDateStorageKey),
-        ]);
+  const handleEditTask = (task) => {
+    navigation?.navigate('AddTask', { task });
+  };
 
-        if (savedTasksRaw) {
-          const parsed = JSON.parse(savedTasksRaw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setTasks(parsed);
-            return;
-          }
-        }
-
-        const seededTasks = createSampleTasks(savedMoveDate || undefined);
-        await AsyncStorage.setItem(
-          tasksStorageKey,
-          JSON.stringify(seededTasks)
-        );
-        setTasks(seededTasks);
-      } catch {
-        setTasks(createSampleTasks());
-      } finally {
-        setIsLoading(false);
-        setIsRefreshing(false);
-      }
-    },
-    [tasksStorageKey, moveDateStorageKey]
-  );
-
-  useEffect(() => {
-    loadTasks('initial');
-  }, [loadTasks]);
-
-  useFocusEffect(
-    useCallback(() => {
-      loadTasks('focus');
-    }, [loadTasks])
-  );
-
-  const handleToggleTask = useCallback(
-    async (taskId) => {
-      setTasks((prev) => {
-        const updated = prev.map((task) =>
-          task.id === taskId ? toggleTaskCompletion(task) : task
-        );
-        AsyncStorage.setItem(tasksStorageKey, JSON.stringify(updated)).catch(
-          () => {}
-        );
-        return updated;
-      });
-    },
-    [tasksStorageKey]
-  );
-
-  const stats = useMemo(() => getTaskStats(tasks), [tasks]);
+  const handleDeleteTask = (task) => {
+    Alert.alert(
+      'Delete task?',
+      `Remove "${task.title}" from your moving timeline?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => deleteTask(task.id),
+        },
+      ]
+    );
+  };
 
   const visibleTasks = useMemo(() => {
     const filtered = filterTasksByCategory(tasks, selectedCategory);
@@ -234,12 +195,12 @@ export default function TimelineScreen({ navigation }) {
     <View style={styles.emptyCard}>
       <Text style={styles.emptyTitle}>No tasks in this phase yet</Text>
       <Text style={styles.emptySubtitle}>
-        Switch categories to view other relocation milestones.
+        Add a new relocation task or switch categories to view other milestones.
       </Text>
     </View>
   );
 
-  if (isLoading) {
+  if (isLoading && tasks.length === 0) {
     return (
       <SafeAreaView style={styles.safeArea}>
         <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
@@ -258,7 +219,12 @@ export default function TimelineScreen({ navigation }) {
         data={visibleTasks}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
-          <TaskItem task={item} onToggle={handleToggleTask} />
+          <TaskItem
+            task={item}
+            onToggle={toggleComplete}
+            onEdit={handleEditTask}
+            onDelete={handleDeleteTask}
+          />
         )}
         ListHeaderComponent={renderHeader}
         ListEmptyComponent={renderEmpty}
@@ -268,7 +234,7 @@ export default function TimelineScreen({ navigation }) {
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
-            onRefresh={() => loadTasks('refresh')}
+            onRefresh={handleRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />
