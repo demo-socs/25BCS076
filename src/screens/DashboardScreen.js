@@ -37,9 +37,9 @@ const DEFAULT_MILESTONES = [
 const QUICK_ACTIONS = [
   {
     key: 'checklists',
-    route: 'Checklists',
+    route: 'Timeline',
     title: 'Checklists',
-    subtitle: 'Tasks & rooms',
+    subtitle: 'Tasks & timeline',
     badge: 'Plan',
     color: colors.categories.packing,
     bg: colors.categories.packingSoft,
