@@ -46,7 +46,7 @@ const QUICK_ACTIONS = [
   },
   {
     key: 'boxes',
-    route: 'Boxes',
+    route: 'Packing',
     title: 'Box Labels',
     subtitle: 'Track inventory',
     badge: 'Pack',
