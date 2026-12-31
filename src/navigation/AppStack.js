@@ -8,6 +8,7 @@ import BoxLabelsScreen from '../screens/BoxLabelsScreen';
 import AddressChangeScreen from '../screens/AddressChangeScreen';
 import UtilitiesScreen from '../screens/UtilitiesScreen';
 import MovingDayScreen from '../screens/MovingDayScreen';
+import HouseholdScreen from '../screens/HouseholdScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import theme from '../theme/theme';
 
@@ -69,6 +70,11 @@ export default function AppStack() {
         name="MovingDay"
         component={MovingDayScreen}
         options={{ title: 'Moving Day' }}
+      />
+      <Stack.Screen
+        name="Household"
+        component={HouseholdScreen}
+        options={{ title: 'Family & Helpers' }}
       />
       <Stack.Screen
         name="Profile"

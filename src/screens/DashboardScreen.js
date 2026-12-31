@@ -373,6 +373,17 @@ export default function DashboardScreen({ navigation }) {
           subtitle="Loading, transport, movers, keys, cleaning & inspection"
           headerRight={<Text style={styles.bannerArrow}>→</Text>}
           onPress={() => navigation?.navigate('MovingDay')}
+          style={styles.moduleBanner}
+        />
+
+        {/* Family & Helper Sharing Banner */}
+        <DashboardCard
+          variant="primaryTint"
+          badgeText="Team"
+          title="Family & Helper Sharing"
+          subtitle="Add helpers, assign tasks & track shared responsibilities"
+          headerRight={<Text style={styles.bannerArrow}>→</Text>}
+          onPress={() => navigation?.navigate('Household')}
           style={styles.addressBanner}
         />
 
