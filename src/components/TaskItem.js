@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { getCategoryMeta } from '../models/movingTask';
+import { getCategoryMeta, getPriorityMeta } from '../models/movingTask';
 import theme from '../theme/theme';
 
 const {
@@ -49,6 +49,7 @@ function formatDueDateInfo(dueDateIso, completed) {
 
 export default function TaskItem({ task, onToggle, onPress }) {
   const categoryMeta = getCategoryMeta(task.category);
+  const priorityMeta = getPriorityMeta(task.priority);
   const dueInfo = formatDueDateInfo(task.dueDate, task.completed);
 
   return (
@@ -79,15 +80,28 @@ export default function TaskItem({ task, onToggle, onPress }) {
       {/* Task Content */}
       <View style={styles.content}>
         <View style={styles.metaRow}>
-          <View
-            style={[
-              styles.categoryBadge,
-              { backgroundColor: categoryMeta.backgroundColor },
-            ]}
-          >
-            <Text style={[styles.categoryText, { color: categoryMeta.color }]}>
-              {categoryMeta.label}
-            </Text>
+          <View style={styles.badgeGroup}>
+            <View
+              style={[
+                styles.categoryBadge,
+                { backgroundColor: categoryMeta.backgroundColor },
+              ]}
+            >
+              <Text style={[styles.categoryText, { color: categoryMeta.color }]}>
+                {categoryMeta.label}
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.categoryBadge,
+                { backgroundColor: priorityMeta.backgroundColor },
+              ]}
+            >
+              <Text style={[styles.categoryText, { color: priorityMeta.color }]}>
+                {priorityMeta.label}
+              </Text>
+            </View>
           </View>
 
           <Text
@@ -185,6 +199,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: spacing.xs + 2,
     gap: spacing.sm,
+  },
+  badgeGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs + 2,
+    flexShrink: 1,
   },
   categoryBadge: {
     ...badgeStyles.base,

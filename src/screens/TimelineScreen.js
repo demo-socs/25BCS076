@@ -12,6 +12,8 @@ import {
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect } from '@react-navigation/native';
+import AppButton from '../components/AppButton';
 import DashboardCard from '../components/DashboardCard';
 import ProgressBar from '../components/ProgressBar';
 import TaskItem from '../components/TaskItem';
@@ -40,7 +42,7 @@ const FILTER_OPTIONS = [
   ...TASK_CATEGORY_LIST.map((cat) => ({ key: cat.key, label: cat.label })),
 ];
 
-export default function TimelineScreen() {
+export default function TimelineScreen({ navigation }) {
   const { user } = useAuth();
   const userKey = user?.id || user?.email || 'guest';
   const tasksStorageKey = `@movingmate/tasks/${userKey}`;
@@ -52,10 +54,10 @@ export default function TimelineScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const loadTasks = useCallback(
-    async (isRefresh = false) => {
-      if (isRefresh) {
+    async (mode = 'initial') => {
+      if (mode === 'refresh') {
         setIsRefreshing(true);
-      } else {
+      } else if (mode === 'initial') {
         setIsLoading(true);
       }
 
@@ -90,8 +92,14 @@ export default function TimelineScreen() {
   );
 
   useEffect(() => {
-    loadTasks();
+    loadTasks('initial');
   }, [loadTasks]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadTasks('focus');
+    }, [loadTasks])
+  );
 
   const handleToggleTask = useCallback(
     async (taskId) => {
@@ -198,14 +206,27 @@ export default function TimelineScreen() {
         })}
       </ScrollView>
 
-      <Text style={styles.listHeading}>
-        {selectedCategory === 'all'
-          ? 'All Relocation Tasks'
-          : `${
-              FILTER_OPTIONS.find((f) => f.key === selectedCategory)?.label ||
-              'Tasks'
-            }`}
-      </Text>
+      <View style={styles.headingRow}>
+        <Text style={styles.listHeading}>
+          {selectedCategory === 'all'
+            ? 'All Relocation Tasks'
+            : `${
+                FILTER_OPTIONS.find((f) => f.key === selectedCategory)?.label ||
+                'Tasks'
+              }`}
+        </Text>
+        <AppButton
+          title="+ Add Task"
+          onPress={() =>
+            navigation?.navigate('AddTask', {
+              defaultCategory: selectedCategory,
+            })
+          }
+          style={styles.addTaskButton}
+          textStyle={styles.addTaskButtonText}
+          accessibilityLabel="Add a new moving task"
+        />
+      </View>
     </View>
   );
 
@@ -247,7 +268,7 @@ export default function TimelineScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
-            onRefresh={() => loadTasks(true)}
+            onRefresh={() => loadTasks('refresh')}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />
@@ -357,10 +378,28 @@ const styles = StyleSheet.create({
   filterTextActive: {
     color: colors.textInverse,
   },
+  headingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginBottom: spacing.xs,
+  },
   listHeading: {
     ...typography.title,
     color: colors.textPrimary,
-    marginBottom: spacing.xs,
+    flex: 1,
+  },
+  addTaskButton: {
+    minHeight: 38,
+    paddingVertical: spacing.xs + 2,
+    paddingHorizontal: spacing.base,
+    borderRadius: borderRadius.pill,
+  },
+  addTaskButtonText: {
+    ...typography.caption,
+    color: colors.textInverse,
+    fontWeight: typography.fontWeight.bold,
   },
   separator: {
     height: spacing.md,

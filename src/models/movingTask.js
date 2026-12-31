@@ -31,6 +31,43 @@ export const TASK_STATUS = {
   COMPLETED: 'completed',
 };
 
+export const TASK_PRIORITIES = {
+  LOW: 'low',
+  MEDIUM: 'medium',
+  HIGH: 'high',
+};
+
+export const TASK_PRIORITY_META = {
+  [TASK_PRIORITIES.LOW]: {
+    key: TASK_PRIORITIES.LOW,
+    label: 'Low',
+    color: colors.info,
+    backgroundColor: colors.infoSoft,
+  },
+  [TASK_PRIORITIES.MEDIUM]: {
+    key: TASK_PRIORITIES.MEDIUM,
+    label: 'Medium',
+    color: colors.warning,
+    backgroundColor: colors.warningSoft,
+  },
+  [TASK_PRIORITIES.HIGH]: {
+    key: TASK_PRIORITIES.HIGH,
+    label: 'High',
+    color: colors.error,
+    backgroundColor: colors.errorSoft,
+  },
+};
+
+export const TASK_PRIORITY_LIST = Object.values(TASK_PRIORITY_META);
+const VALID_PRIORITIES = new Set(Object.values(TASK_PRIORITIES));
+
+export function getPriorityMeta(priority) {
+  return (
+    TASK_PRIORITY_META[priority] ||
+    TASK_PRIORITY_META[TASK_PRIORITIES.MEDIUM]
+  );
+}
+
 export const TASK_CATEGORY_META = {
   [TASK_CATEGORIES.PRE_MOVE]: {
     key: TASK_CATEGORIES.PRE_MOVE,
@@ -98,6 +135,7 @@ export function createMovingTask({
   title = '',
   description = '',
   category = TASK_CATEGORIES.PRE_MOVE,
+  priority = TASK_PRIORITIES.MEDIUM,
   dueDate,
   completed = false,
   createdAt,
@@ -109,12 +147,16 @@ export function createMovingTask({
   const safeCategory = VALID_CATEGORIES.has(category)
     ? category
     : TASK_CATEGORIES.PRE_MOVE;
+  const safePriority = VALID_PRIORITIES.has(priority)
+    ? priority
+    : TASK_PRIORITIES.MEDIUM;
 
   return {
     id: id || generateTaskId(),
     title: String(title).trim(),
     description: String(description).trim(),
     category: safeCategory,
+    priority: safePriority,
     dueDate: toIsoDate(dueDate),
     completed: isCompleted,
     status: isCompleted ? TASK_STATUS.COMPLETED : TASK_STATUS.PENDING,
@@ -155,6 +197,10 @@ export function updateMovingTask(task, updates = {}) {
     updates.category && VALID_CATEGORIES.has(updates.category)
       ? updates.category
       : task.category;
+  const nextPriority =
+    updates.priority && VALID_PRIORITIES.has(updates.priority)
+      ? updates.priority
+      : task.priority || TASK_PRIORITIES.MEDIUM;
 
   return {
     ...task,
@@ -165,6 +211,7 @@ export function updateMovingTask(task, updates = {}) {
         ? updates.description.trim()
         : task.description,
     category: nextCategory,
+    priority: nextPriority,
     dueDate: updates.dueDate ? toIsoDate(updates.dueDate) : task.dueDate,
     completed: nextCompleted,
     status: nextCompleted ? TASK_STATUS.COMPLETED : TASK_STATUS.PENDING,
@@ -387,6 +434,10 @@ export const SAMPLE_MOVING_TASKS = createSampleTasks();
 export default {
   TASK_CATEGORIES,
   TASK_STATUS,
+  TASK_PRIORITIES,
+  TASK_PRIORITY_META,
+  TASK_PRIORITY_LIST,
+  getPriorityMeta,
   TASK_CATEGORY_META,
   TASK_CATEGORY_LIST,
   getCategoryMeta,
