@@ -4,6 +4,7 @@ import {
   Platform,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -21,6 +22,8 @@ const {
   layout,
   opacity,
 } = theme;
+
+const WEB_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isValidDate(value) {
   return value instanceof Date && !Number.isNaN(value.getTime());
@@ -60,13 +63,32 @@ export function formatDisplayDate(value) {
   });
 }
 
+function toInputDateKey(date) {
+  const safe = normalizeStartOfDay(date);
+  const y = safe.getFullYear();
+  const m = String(safe.getMonth() + 1).padStart(2, '0');
+  const d = String(safe.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function parseInputDateKey(text) {
+  const trimmed = String(text || '').trim();
+  if (!WEB_DATE_REGEX.test(trimmed)) return null;
+  const [y, m, d] = trimmed.split('-').map(Number);
+  const parsed = new Date(y, m - 1, d, 9, 0, 0, 0);
+  if (
+    parsed.getFullYear() !== y ||
+    parsed.getMonth() !== m - 1 ||
+    parsed.getDate() !== d
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
 /**
  * Cross-platform, Expo-compatible Date Picker built on
- * @react-native-community/datetimepicker.
- *
- * - Android: Opens the native modal calendar dialog.
- * - iOS: Renders an inline calendar inside a themed bottom-sheet Modal
- *   with Cancel / Done actions for consistent UX across both platforms.
+ * @react-native-community/datetimepicker with web modal fallback.
  */
 export default function AppDatePicker({
   label,
@@ -91,10 +113,14 @@ export default function AppDatePicker({
   }, [value, minimumDate, maximumDate]);
 
   const [draftDate, setDraftDate] = useState(safeValue);
+  const [webDateText, setWebDateText] = useState(() => toInputDateKey(safeValue));
+  const [webError, setWebError] = useState(null);
 
   const openPicker = () => {
     if (disabled) return;
     setDraftDate(safeValue);
+    setWebDateText(toInputDateKey(safeValue));
+    setWebError(null);
     setIsOpen(true);
   };
 
@@ -122,8 +148,19 @@ export default function AppDatePicker({
     commitDate(draftDate);
   };
 
-  const handleIosCancel = () => {
+  const handleWebConfirm = () => {
+    const parsed = parseInputDateKey(webDateText);
+    if (!parsed) {
+      setWebError('Please enter a valid date in YYYY-MM-DD format.');
+      return;
+    }
     setIsOpen(false);
+    commitDate(parsed);
+  };
+
+  const handleClose = () => {
+    setIsOpen(false);
+    setWebError(null);
   };
 
   const displayLabel = value ? formatDisplayDate(value) : placeholder;
@@ -230,13 +267,13 @@ export default function AppDatePicker({
           visible={isOpen}
           transparent
           animationType="fade"
-          onRequestClose={handleIosCancel}
+          onRequestClose={handleClose}
         >
           <View style={styles.modalOverlay}>
             <TouchableOpacity
               style={styles.modalBackdrop}
               activeOpacity={1}
-              onPress={handleIosCancel}
+              onPress={handleClose}
             />
             <View style={styles.modalSheet}>
               <View style={styles.modalHeader}>
@@ -264,12 +301,64 @@ export default function AppDatePicker({
                 <AppButton
                   title="Cancel"
                   variant="outline"
-                  onPress={handleIosCancel}
+                  onPress={handleClose}
                   style={styles.modalButton}
                 />
                 <AppButton
                   title="Done"
                   onPress={handleIosConfirm}
+                  style={styles.modalButton}
+                />
+              </View>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
+
+      {/* Web Modal Fallback */}
+      {Platform.OS === 'web' ? (
+        <Modal
+          visible={isOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={handleClose}
+        >
+          <View style={styles.modalOverlay}>
+            <TouchableOpacity
+              style={styles.modalBackdrop}
+              activeOpacity={1}
+              onPress={handleClose}
+            />
+            <View style={styles.modalSheet}>
+              <Text style={styles.modalTitle}>
+                {label ? label.replace(/\s*\*$/, '') : 'Select Date'}
+              </Text>
+              <Text style={styles.webHint}>Enter date as YYYY-MM-DD</Text>
+              <TextInput
+                style={[styles.webInput, webError && styles.triggerError]}
+                value={webDateText}
+                onChangeText={(text) => {
+                  setWebDateText(text);
+                  if (webError) setWebError(null);
+                }}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor={colors.textDisabled}
+                maxLength={10}
+                autoFocus
+              />
+              {webError ? (
+                <Text style={styles.errorText}>{webError}</Text>
+              ) : null}
+              <View style={styles.modalActions}>
+                <AppButton
+                  title="Cancel"
+                  variant="outline"
+                  onPress={handleClose}
+                  style={styles.modalButton}
+                />
+                <AppButton
+                  title="Done"
+                  onPress={handleWebConfirm}
                   style={styles.modalButton}
                 />
               </View>
@@ -370,7 +459,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs + 2,
   },
 
-  // iOS Modal Sheet
+  // Modal Sheet
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -400,6 +489,17 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontWeight: typography.fontWeight.semibold,
     marginTop: spacing.xxs,
+  },
+  webHint: {
+    ...typography.caption,
+    color: colors.textMuted,
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  webInput: {
+    ...inputStyles.base,
+    backgroundColor: colors.background,
+    marginBottom: spacing.xs,
   },
   iosPicker: {
     alignSelf: 'center',
