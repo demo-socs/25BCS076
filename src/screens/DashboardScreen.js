@@ -395,6 +395,17 @@ export default function DashboardScreen({ navigation }) {
           subtitle="Manage local alerts for deadlines, address, utilities & move day"
           headerRight={<Text style={styles.bannerArrow}>→</Text>}
           onPress={() => navigation?.navigate('Reminders')}
+          style={styles.moduleBanner}
+        />
+
+        {/* Reports Summary Banner */}
+        <DashboardCard
+          variant="elevated"
+          badgeText="Report"
+          title="Relocation Summary Report"
+          subtitle="Overall progress, packing status, pending transfers & search"
+          headerRight={<Text style={styles.bannerArrow}>→</Text>}
+          onPress={() => navigation?.navigate('Reports')}
           style={styles.addressBanner}
         />
 
