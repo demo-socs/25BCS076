@@ -351,6 +351,17 @@ export default function DashboardScreen({ navigation }) {
           subtitle="Postal forwarding, banks, workplaces & subscriptions"
           headerRight={<Text style={styles.bannerArrow}>→</Text>}
           onPress={() => navigation?.navigate('AddressChange')}
+          style={styles.moduleBanner}
+        />
+
+        {/* Utility Transfers Banner */}
+        <DashboardCard
+          variant="base"
+          badgeText="Utilities"
+          title="Utility Transfers"
+          subtitle="Electricity, water, gas, internet & other home services"
+          headerRight={<Text style={styles.bannerArrow}>→</Text>}
+          onPress={() => navigation?.navigate('Utilities')}
           style={styles.addressBanner}
         />
 
@@ -547,6 +558,9 @@ const styles = StyleSheet.create({
     width: '47.5%',
     flexGrow: 1,
     padding: spacing.base,
+  },
+  moduleBanner: {
+    marginBottom: spacing.md,
   },
   addressBanner: {
     marginBottom: spacing.xl,
