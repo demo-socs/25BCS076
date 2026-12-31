@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Alert,
   SafeAreaView,
   ScrollView,
   StatusBar,
@@ -64,20 +65,29 @@ export default function ProfileScreen({ navigation }) {
 
         <View style={styles.actions}>
           <AppButton
-            title="Back to Home"
+            title="Back to Dashboard"
             variant="secondary"
             onPress={() => {
               if (navigation?.canGoBack?.()) {
                 navigation.goBack();
               } else {
-                navigation?.navigate('Home');
+                navigation?.navigate('Dashboard');
               }
             }}
           />
           <AppButton
             title="Log out"
             variant="danger"
-            onPress={logout}
+            onPress={() =>
+              Alert.alert(
+                'Log out of MovingMate?',
+                'Your moving date and checklist progress will stay saved on this device.',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Log out', style: 'destructive', onPress: logout },
+                ]
+              )
+            }
           />
         </View>
       </ScrollView>
