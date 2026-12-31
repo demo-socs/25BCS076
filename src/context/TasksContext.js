@@ -6,16 +6,20 @@ import React, {
   useMemo,
   useReducer,
   useRef,
+  useState,
 } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
 import {
   createMovingTask,
-  createSampleTasks,
   getTaskStats,
   toggleTaskCompletion,
   updateMovingTask,
 } from '../models/movingTask';
+import {
+  getTasksStorageKey,
+  loadUserTasks,
+  saveUserTasks,
+} from '../services/taskStorage';
 
 export const TASK_ACTIONS = {
   SET_TASKS: 'SET_TASKS',
@@ -99,62 +103,73 @@ export function tasksReducer(state, action) {
 const TasksContext = createContext(null);
 
 export function TasksProvider({ children }) {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const [state, dispatch] = useReducer(tasksReducer, initialState);
+  const [storageError, setStorageError] = useState(null);
 
-  const userKey = user?.id || user?.email || 'guest';
-  const tasksStorageKey = `@movingmate/tasks/${userKey}`;
-  const moveDateStorageKey = `@movingmate/moveDate/${userKey}`;
+  const storageKey = isAuthenticated ? getTasksStorageKey(user) : null;
 
-  // Track which storage key has finished hydrating before persisting writes
+  // Tracks which user storage key finished hydrating before allowing writes
   const hydratedKeyRef = useRef(null);
+  // Prevents stale async writes from showing outdated state after user switch
+  const activeKeyRef = useRef(storageKey);
+  activeKeyRef.current = storageKey;
 
   const reloadTasks = useCallback(async () => {
-    if (!isAuthenticated) {
+    if (isAuthLoading) {
+      return;
+    }
+
+    if (!isAuthenticated || !user) {
       hydratedKeyRef.current = null;
+      setStorageError(null);
       dispatch({ type: TASK_ACTIONS.SET_TASKS, payload: [] });
       return;
     }
 
+    const requestKey = getTasksStorageKey(user);
     dispatch({ type: TASK_ACTIONS.SET_LOADING, payload: true });
-    try {
-      const [savedTasksRaw, savedMoveDate] = await Promise.all([
-        AsyncStorage.getItem(tasksStorageKey),
-        AsyncStorage.getItem(moveDateStorageKey),
-      ]);
 
-      if (savedTasksRaw) {
-        const parsed = JSON.parse(savedTasksRaw);
-        if (Array.isArray(parsed)) {
-          hydratedKeyRef.current = tasksStorageKey;
-          dispatch({ type: TASK_ACTIONS.SET_TASKS, payload: parsed });
-          return;
-        }
-      }
+    const result = await loadUserTasks(user);
 
-      const seededTasks = createSampleTasks(savedMoveDate || undefined);
-      await AsyncStorage.setItem(tasksStorageKey, JSON.stringify(seededTasks));
-      hydratedKeyRef.current = tasksStorageKey;
-      dispatch({ type: TASK_ACTIONS.SET_TASKS, payload: seededTasks });
-    } catch {
-      const fallback = createSampleTasks();
-      hydratedKeyRef.current = tasksStorageKey;
-      dispatch({ type: TASK_ACTIONS.SET_TASKS, payload: fallback });
+    // Ignore stale loads if the user logged out or switched accounts mid-flight
+    if (activeKeyRef.current !== requestKey) {
+      return;
     }
-  }, [isAuthenticated, tasksStorageKey, moveDateStorageKey]);
+
+    hydratedKeyRef.current = requestKey;
+    setStorageError(result.ok ? null : result.error);
+    dispatch({ type: TASK_ACTIONS.SET_TASKS, payload: result.tasks });
+  }, [isAuthLoading, isAuthenticated, user]);
 
   useEffect(() => {
     reloadTasks();
   }, [reloadTasks]);
 
   useEffect(() => {
-    if (!isAuthenticated || hydratedKeyRef.current !== tasksStorageKey) {
+    if (
+      !isAuthenticated ||
+      !user ||
+      !storageKey ||
+      hydratedKeyRef.current !== storageKey
+    ) {
       return;
     }
-    AsyncStorage.setItem(tasksStorageKey, JSON.stringify(state.tasks)).catch(
-      () => {}
-    );
-  }, [state.tasks, isAuthenticated, tasksStorageKey]);
+
+    let cancelled = false;
+    saveUserTasks(user, state.tasks).then((result) => {
+      if (cancelled || activeKeyRef.current !== storageKey) return;
+      if (result.ok) {
+        setStorageError(null);
+      } else {
+        setStorageError(result.error);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [state.tasks, isAuthenticated, user, storageKey]);
 
   const addTask = useCallback((taskInput) => {
     const newTask = createMovingTask(taskInput);
@@ -174,6 +189,10 @@ export function TasksProvider({ children }) {
     dispatch({ type: TASK_ACTIONS.TOGGLE_COMPLETE, payload: { id } });
   }, []);
 
+  const clearStorageError = useCallback(() => {
+    setStorageError(null);
+  }, []);
+
   const stats = useMemo(() => getTaskStats(state.tasks), [state.tasks]);
 
   const value = useMemo(
@@ -181,6 +200,8 @@ export function TasksProvider({ children }) {
       tasks: state.tasks,
       stats,
       isLoading: state.isLoading,
+      storageError,
+      clearStorageError,
       dispatch,
       addTask,
       updateTask,
@@ -192,6 +213,8 @@ export function TasksProvider({ children }) {
       state.tasks,
       state.isLoading,
       stats,
+      storageError,
+      clearStorageError,
       addTask,
       updateTask,
       deleteTask,

@@ -43,6 +43,8 @@ export default function TimelineScreen({ navigation }) {
     tasks,
     stats,
     isLoading,
+    storageError,
+    clearStorageError,
     toggleComplete,
     deleteTask,
     reloadTasks,
@@ -86,6 +88,28 @@ export default function TimelineScreen({ navigation }) {
 
   const renderHeader = () => (
     <View style={styles.headerContainer}>
+      {storageError ? (
+        <View style={styles.storageBanner} accessibilityLiveRegion="polite">
+          <Text style={styles.storageBannerText}>{storageError}</Text>
+          <View style={styles.storageBannerActions}>
+            <TouchableOpacity
+              onPress={reloadTasks}
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading tasks"
+            >
+              <Text style={styles.storageActionText}>Retry</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={clearStorageError}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss storage warning"
+            >
+              <Text style={styles.storageDismissText}>Dismiss</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
+
       {/* Progress Overview Card */}
       <DashboardCard
         variant="elevated"
@@ -270,6 +294,35 @@ const styles = StyleSheet.create({
   },
   headerContainer: {
     marginBottom: spacing.md,
+  },
+  storageBanner: {
+    backgroundColor: colors.warningSoft,
+    borderWidth: 1,
+    borderColor: '#EAD2A6',
+    borderRadius: borderRadius.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.base,
+    marginBottom: spacing.md,
+  },
+  storageBannerText: {
+    ...typography.bodySmall,
+    color: colors.warning,
+    fontWeight: typography.fontWeight.medium,
+    marginBottom: spacing.xs,
+  },
+  storageBannerActions: {
+    flexDirection: 'row',
+    gap: spacing.base,
+  },
+  storageActionText: {
+    ...typography.caption,
+    color: colors.primaryDark,
+    fontWeight: typography.fontWeight.bold,
+  },
+  storageDismissText: {
+    ...typography.caption,
+    color: colors.textMuted,
+    fontWeight: typography.fontWeight.semibold,
   },
   progressCard: {
     marginBottom: spacing.base,

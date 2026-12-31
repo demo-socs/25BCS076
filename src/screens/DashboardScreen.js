@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppButton from '../components/AppButton';
 import AppDatePicker, {
   clampDate,
@@ -22,6 +21,7 @@ import ProgressBar from '../components/ProgressBar';
 import { useAuth } from '../context/AuthContext';
 import { useTasks } from '../context/TasksContext';
 import { sortTasksByDueDate } from '../models/movingTask';
+import { loadUserMoveDate, saveUserMoveDate } from '../services/taskStorage';
 import theme from '../theme/theme';
 
 const {
@@ -113,8 +113,6 @@ function getMoveStage(daysLeft) {
 export default function DashboardScreen({ navigation }) {
   const { user, logout } = useAuth();
   const { tasks, stats, toggleComplete } = useTasks();
-  const userKey = user?.id || user?.email || 'guest';
-  const moveDateStorageKey = `@movingmate/moveDate/${userKey}`;
 
   const today = useMemo(() => normalizeStartOfDay(new Date()), []);
   const maxMoveDate = useMemo(() => {
@@ -129,15 +127,9 @@ export default function DashboardScreen({ navigation }) {
     let isMounted = true;
 
     async function loadMoveDate() {
-      try {
-        const savedDate = await AsyncStorage.getItem(moveDateStorageKey);
-        if (!isMounted || !savedDate) return;
-        const parsed = new Date(savedDate);
-        if (!Number.isNaN(parsed.getTime())) {
-          setMoveDate(parsed);
-        }
-      } catch {
-        // Keep safe default if local storage read fails
+      const result = await loadUserMoveDate(user);
+      if (isMounted && result.date) {
+        setMoveDate(result.date);
       }
     }
 
@@ -145,7 +137,7 @@ export default function DashboardScreen({ navigation }) {
     return () => {
       isMounted = false;
     };
-  }, [moveDateStorageKey]);
+  }, [user]);
 
   const daysRemaining = useMemo(() => getDaysUntil(moveDate), [moveDate]);
   const moveStage = useMemo(() => getMoveStage(daysRemaining), [daysRemaining]);
@@ -159,11 +151,7 @@ export default function DashboardScreen({ navigation }) {
     if (!isValidDate(selectedDate)) return;
     const safeDate = clampDate(selectedDate, today, maxMoveDate);
     setMoveDate(safeDate);
-    try {
-      await AsyncStorage.setItem(moveDateStorageKey, safeDate.toISOString());
-    } catch {
-      // Ignore write failure for non-critical preference
-    }
+    await saveUserMoveDate(user, safeDate);
   };
 
   const handleQuickAction = (action) => {
